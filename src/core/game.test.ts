@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game, type GameConfig } from './game';
 import { FixedLoop } from './loop';
 import { PathMap, TILE, type MapDef } from './map';
+import { findTarget } from './towers';
 import { waveSpec, type WavesDef } from './waves';
 
 const map: MapDef = { name: 't', cols: 10, rows: 5, path: [[0, 2], [5, 2], [5, 4], [9, 4]] };
@@ -18,7 +19,10 @@ const waves: WavesDef = {
   pattern: [0],
 };
 
-const cfg: GameConfig = { startMana: 100, manaRegen: 0, banishCostPerHp: 0.5, enemyCapacity: 1000, seed: 1 };
+const cfg: GameConfig = {
+  startMana: 100, manaRegen: 0, banishCostPerHp: 0.5, enemyCapacity: 1000, seed: 1,
+  towerCost: 50, towerCostGrowth: 2, gemCost: 20, projectileSpeed: 400, projectileCapacity: 1000,
+};
 
 function run(game: Game, seconds: number) {
   const loop = new FixedLoop((dt) => game.tick(dt));
@@ -106,5 +110,80 @@ describe('gra', () => {
     expect(steps).toBeGreaterThan(500);
     expect(b.enemies.count).toBe(a.enemies.count);
     expect(Array.from(b.enemies.dist.slice(0, b.enemies.count))).toEqual(Array.from(a.enemies.dist.slice(0, a.enemies.count)));
+  });
+});
+
+describe('wieże', () => {
+  it('budowa kosztuje manę, kolejna wieża drożeje, nie da się budować na ścieżce', () => {
+    const g = new Game(map, waves, { ...cfg, startMana: 1000 });
+    expect(g.buildTower(0, 2)).toMatch(/ścieżce/);
+    expect(g.buildTower(1, 1)).toBeNull();
+    expect(g.mana).toBe(950);
+    expect(g.nextTowerCost).toBe(100);
+    expect(g.buildTower(1, 1)).toMatch(/już stoi/);
+    expect(g.buildTower(2, 1)).toBeNull();
+    expect(g.mana).toBe(850);
+  });
+
+  it('brak many blokuje budowę', () => {
+    const g = new Game(map, waves, { ...cfg, startMana: 10 });
+    expect(g.buildTower(1, 1)).toMatch(/many/);
+    expect(g.towers.length).toBe(0);
+  });
+
+  it('klejnot w wieży i ulepszenie (koszt = wartość klejnotu)', () => {
+    const g = new Game(map, waves, { ...cfg, startMana: 1000 });
+    g.buildTower(1, 1);
+    const t = g.towers[0];
+    expect(g.upgradeGem(t)).toMatch(/nie ma/);
+    expect(g.placeNewGem(t, 'red')).toBeNull();
+    expect(g.mana).toBe(1000 - 50 - 20);
+    expect(g.placeNewGem(t, 'red')).toMatch(/ma już/);
+    expect(g.upgradeGem(t)).toBeNull(); // g1 → g2 za 1 × 20
+    expect(g.upgradeGem(t)).toBeNull(); // g2 → g3 za 2 × 20
+    expect(t.gem!.grade).toBe(3);
+    expect(t.gem!.value).toBe(4);
+    expect(g.mana).toBe(1000 - 50 - 20 - 20 - 40);
+  });
+
+  it('wieża z klejnotem zabija wrogów i dostaje zabójstwa', () => {
+    const g = new Game(map, { ...waves, total: 1 }, { ...cfg, startMana: 1000 });
+    g.buildTower(3, 1); // tuż przy ścieżce (wiersz 2)
+    g.placeNewGem(g.towers[0], 'yellow');
+    for (let k = 0; k < 5; k++) g.upgradeGem(g.towers[0]);
+    run(g, 20);
+    expect(g.kills).toBe(4);
+    expect(g.towers[0].kills).toBe(4);
+    expect(g.state).toBe('won');
+  });
+
+  it('celowanie wybiera wroga wg trybu', () => {
+    const g = new Game(map, waves, cfg);
+    const e = g.enemies;
+    const a = e.spawn(0, 50, 0, 10, 1, 0);
+    const b = e.spawn(0, 10, 0, 90, 1, 0);
+    const c = e.spawn(0, 30, 0, 20, 1, 0);
+    e.dist[a] = 5; e.dist[b] = 1; e.dist[c] = 9;
+    for (const i of [a, b, c]) { e.x[i] = 100; e.y[i] = 100; }
+    expect(findTarget(e, 100, 100, 50, 'first')).toBe(c);
+    expect(findTarget(e, 100, 100, 50, 'strongest')).toBe(a);
+    expect(findTarget(e, 100, 100, 50, 'weakest')).toBe(b);
+    expect(findTarget(e, 100, 100, 50, 'fastest')).toBe(b);
+    expect(findTarget(e, 300, 300, 50, 'first')).toBe(-1);
+  });
+
+  it('pocisk trafia właściwego wroga po przetasowaniu indeksów', () => {
+    const g = new Game(map, waves, cfg);
+    const e = g.enemies;
+    const a = e.spawn(0, 100, 0, 0, 1, 0);
+    const b = e.spawn(0, 100, 0, 0, 1, 0);
+    e.x[a] = 10; e.y[a] = 10; e.x[b] = 20; e.y[b] = 10;
+    const idB = e.id[b];
+    g.projectiles.spawn(20, 10, idB, b, 20, 10, 7, 0, false, 0);
+    g.towers.push({ c: 0, r: 0, x: 0, y: 0, gem: null, cooldown: 0, targeting: 'first', kills: 0 });
+    e.remove(a); // b przesuwa się na indeks 0
+    expect(e.indexOf(idB, b)).toBe(0);
+    g['moveProjectiles'](1 / 60);
+    expect(e.hp[0]).toBe(93);
   });
 });

@@ -10,6 +10,7 @@ export class Hud {
   private readonly banner: HTMLElement;
   private readonly speedBtns: HTMLButtonElement[] = [];
   private fps = 60;
+  private readonly abort = new AbortController();
 
   constructor(private readonly game: Game, private readonly loop: FixedLoop, onRestart: () => void) {
     this.el = document.createElement('div');
@@ -44,7 +45,7 @@ export class Hud {
       else if (ev.key === '1') this.setSpeed(1);
       else if (ev.key === '2') this.setSpeed(3);
       else if (ev.key === '3') this.setSpeed(9);
-    });
+    }, { signal: this.abort.signal });
     this.setSpeed(1);
   }
 
@@ -80,6 +81,7 @@ export class Hud {
   }
 
   destroy() {
+    this.abort.abort();
     this.el.remove();
   }
 }

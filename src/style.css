@@ -11,3 +11,16 @@ body { display: flex; flex-direction: column; align-items: center; padding: 12px
 .hud button.on { background: #3a86ff; border-color: #3a86ff; color: #fff; }
 .hud .banner { position: fixed; inset: 40% 0 auto; margin: auto; width: fit-content; padding: 16px 28px; background: #1c2230ee; border: 1px solid #3a86ff; border-radius: 8px; font-size: 20px; cursor: pointer; }
 .hint { color: #5d6678; font-size: 12px; }
+.controls-panel { width: min(960px, 100%); display: grid; gap: 6px; }
+.controls-panel button { background: #1c2230; color: inherit; border: 1px solid #2c3547; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
+.controls-panel button:hover { background: #263047; }
+.controls-panel button.on { background: #3a86ff; border-color: #3a86ff; color: #fff; }
+.controls-panel button.poor { opacity: 0.5; }
+.controls-panel .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.controls-panel .gem { display: inline-flex; align-items: center; gap: 6px; }
+.controls-panel i { display: inline-block; width: 10px; height: 10px; transform: rotate(45deg); vertical-align: middle; margin: 0 2px; }
+.controls-panel .gem-cost, .controls-panel .dim { color: #8b95a7; }
+.controls-panel .msg { min-height: 1.4em; color: #ffd166; }
+.tower-panel { background: #121722; border: 1px solid #1c2230; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
+.tower-panel .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.tower-panel .sep { flex: 1; }

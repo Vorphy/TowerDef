@@ -30,18 +30,20 @@ bardzo dużo wrogów i pocisków oraz ogromne wartości przy wysokich poziomach.
 
 Tymczasowo, do etapu 2: kliknięcie zadaje obrażenia obszarowe (debug). `?stress=N` rozstawia N wrogów.
 
-## Etap 2 — Wieże, klejnoty, pociski
-- [ ] Budowa wieży na polu (koszt w manie)
-- [ ] Tworzenie klejnotu g1 wybranego koloru i wkładanie go do wieży
-- [ ] Celowanie: najbliżej celu / najwięcej HP / najmniej HP / najszybszy
-- [ ] Pociski z puli, obrażenia min–max, trafienia krytyczne
-- [ ] Mana za zabicie wroga i pasywny przyrost
+## Etap 2 — Wieże, klejnoty, pociski ✅
+- [x] Budowa wieży na polu (koszt w manie)
+- [x] Tworzenie klejnotu g1 wybranego koloru i wkładanie go do wieży
+- [x] Celowanie: najbliżej celu / najwięcej HP / najmniej HP / najszybszy
+- [x] Pociski z puli, obrażenia min–max, trafienia krytyczne
+- [x] Mana za zabicie wroga i pasywny przyrost
 
 **Gotowe, gdy:** da się wygrać lub przegrać prostą mapę.
 
+Balans sprawdzony botem: prosty bot z 4–8 wieżami wygrywa 30 fal z niewielkim zapasem.
+
 ## Etap 3 — Łączenie i efekty klejnotów
 - [ ] Ekwipunek (sloty), przeciąganie klejnotów, łączenie dwóch w jeden
-- [ ] Ulepszanie klejnotu w wieży (łączenie z kopią)
+- [x] Ulepszanie klejnotu w wieży (łączenie z kopią), zrobione w etapie 2
 - [ ] Efekty kolorów: krytyk, trucizna, spowolnienie, łańcuch, wysysanie many, zdzieranie pancerza, bloodbound
 - [ ] Klejnoty mieszane (kilka efektów naraz)
 - [ ] Panel ze statystykami klejnotu po najechaniu myszą

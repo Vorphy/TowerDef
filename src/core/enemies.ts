@@ -29,6 +29,14 @@ export class Enemies {
   readonly y: Float32Array;
 
   private readonly tmp = { x: 0, y: 0 };
+  /** id → aktualny indeks (indeksy zmieniają się przy usuwaniu). */
+  private readonly index = new Map<number, number>();
+
+  /** Indeks wroga o danym id albo -1, jeśli już nie żyje. `hint` = ostatnio znany indeks (szybka ścieżka). */
+  indexOf(id: number, hint = -1): number {
+    if (hint >= 0 && hint < this.count && this.id[hint] === id) return hint;
+    return this.index.get(id) ?? -1;
+  }
 
   constructor(capacity: number) {
     this.capacity = capacity;
@@ -62,13 +70,16 @@ export class Enemies {
     this.seg[i] = 0;
     this.lane[i] = lane;
     this.reward[i] = reward;
+    this.index.set(this.id[i], i);
     return i;
   }
 
   remove(i: number) {
     const last = --this.count;
+    this.index.delete(this.id[i]);
     if (i !== last) {
       this.id[i] = this.id[last];
+      this.index.set(this.id[i], i);
       this.kind[i] = this.kind[last];
       this.hp[i] = this.hp[last];
       this.maxHp[i] = this.maxHp[last];

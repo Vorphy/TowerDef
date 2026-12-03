@@ -3,9 +3,11 @@ import { Game, type GameConfig } from './core/game';
 import { FixedLoop } from './core/loop';
 import { TILE, type MapDef } from './core/map';
 import type { WavesDef } from './core/waves';
+import type { COLORS } from './core/gems';
 import gameCfg from './data/game.json';
 import map1 from './data/map1.json';
 import wavesDef from './data/waves.json';
+import { Controls } from './render/controls';
 import { Hud } from './render/hud';
 import { GameView } from './render/view';
 import './style.css';
@@ -28,18 +30,37 @@ async function boot() {
   let loop: FixedLoop;
   let view: GameView;
   let hud: Hud;
+  let controls: Controls;
+  const params = new URLSearchParams(location.search);
 
   const start = () => {
+    controls?.destroy();
     hud?.destroy();
     view?.root.destroy({ children: true });
     game = new Game(mapDef, waves, cfg);
     loop = new FixedLoop((dt) => game.tick(dt));
-    view = new GameView(app, game, waves.types);
     hud = new Hud(game, loop, start);
+    controls = new Controls(app, game);
+    view = new GameView(app, game, waves.types, controls.ui);
 
     // ?stress=N – rozstawia N wrogów wzdłuż ścieżki (test wydajności / podgląd).
-    const stress = Number(new URLSearchParams(location.search).get('stress') ?? 0);
+    const stress = Number(params.get('stress') ?? 0);
     if (stress > 0) game.mana = 1e300;
+
+    // ?demo – kilka gotowych wież z klejnotami (podgląd / testy).
+    if (params.has('demo')) {
+      game.mana += 1e6;
+      const spots: [number, number, (typeof COLORS)[number], number][] = [
+        [7, 4, 'yellow', 6], [11, 14, 'red', 5], [17, 5, 'green', 4], [7, 14, 'blue', 4], [23, 10, 'purple', 7],
+      ];
+      for (const [c, r, color, grade] of spots) {
+        game.buildTower(c, r);
+        const t = game.towerAtTile(c, r)!;
+        game.placeNewGem(t, color);
+        for (let k = 1; k < grade; k++) game.upgradeGem(t);
+      }
+      controls.ui.selected = game.towerAtTile(7, 4);
+    }
     for (let k = 0; k < stress; k++) {
       const type = k % waves.types.length;
       const i = game.enemies.spawn(type, 1e6, 0, 30 + (k % 7) * 5, 0, ((k * 7919) % 17) - 8);
@@ -49,23 +70,27 @@ async function boot() {
   };
   start();
 
-  // DEBUG (etap 1, zanim są wieże): klik na planszy zadaje obrażenia obszarowe.
-  app.canvas.addEventListener('pointerdown', (ev) => {
-    const rect = app.canvas.getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * app.canvas.width / app.renderer.resolution;
-    const y = ((ev.clientY - rect.top) / rect.height) * app.canvas.height / app.renderer.resolution;
-    const e = game.enemies;
-    const r2 = (TILE * 2) ** 2;
-    for (let i = e.count - 1; i >= 0; i--) {
-      if ((e.x[i] - x) ** 2 + (e.y[i] - y) ** 2 <= r2) game.damage(i, 15 * (1 + game.waves.started));
-    }
-  });
+  // ?debug – dodatkowo klik z Shiftem zadaje obrażenia obszarowe (testy bez wież).
+  if (params.has('debug')) {
+    app.canvas.addEventListener('pointerdown', (ev) => {
+      if (!ev.shiftKey) return;
+      const rect = app.canvas.getBoundingClientRect();
+      const x = ((ev.clientX - rect.left) / rect.width) * app.screen.width;
+      const y = ((ev.clientY - rect.top) / rect.height) * app.screen.height;
+      const e = game.enemies;
+      const r2 = (TILE * 2) ** 2;
+      for (let i = e.count - 1; i >= 0; i--) {
+        if ((e.x[i] - x) ** 2 + (e.y[i] - y) ** 2 <= r2) game.damage(i, 15 * (1 + game.waves.started));
+      }
+    });
+  }
 
   app.ticker.add((t) => {
     const realDt = t.deltaMS / 1000;
     loop.advance(realDt);
     view.render();
     hud.update(realDt);
+    controls.update(realDt);
   });
 }
 

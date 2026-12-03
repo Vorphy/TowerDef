@@ -104,10 +104,12 @@ export function emptyStats(): Stats {
  * i stroimy w trakcie testów rozgrywki.
  */
 const G1_BASE: Record<BaseStat, number> = {
-  damageMin: 4,
-  damageMax: 8,
-  range: 80,
-  fireRate: 1.0,
+  damageMin: 8,
+  damageMax: 14,
+  /** px (kratka = 32 px) */
+  range: 96,
+  /** strzały na sekundę */
+  fireRate: 1.5,
 };
 
 const G1_SPECIAL: Record<SpecialStat, number> = {
