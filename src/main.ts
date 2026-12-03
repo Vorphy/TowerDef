@@ -8,7 +8,9 @@ import gameCfg from './data/game.json';
 import map1 from './data/map1.json';
 import wavesDef from './data/waves.json';
 import { Controls } from './render/controls';
+import { Help } from './render/help';
 import { Hud } from './render/hud';
+import { KeyBindings } from './render/keys';
 import { GameView } from './render/view';
 import './style.css';
 
@@ -31,16 +33,23 @@ async function boot() {
   let view: GameView;
   let hud: Hud;
   let controls: Controls;
+  let keys: KeyBindings;
+  let help: Help;
   const params = new URLSearchParams(location.search);
 
   const start = () => {
+    help?.destroy();
     controls?.destroy();
     hud?.destroy();
+    keys?.destroy();
     view?.root.destroy({ children: true });
     game = new Game(mapDef, waves, cfg);
     loop = new FixedLoop((dt) => game.tick(dt));
-    hud = new Hud(game, loop, start);
-    controls = new Controls(app, game);
+    keys = new KeyBindings();
+    hud = new Hud(game, loop, keys, start, () => help.toggle());
+    controls = new Controls(app, game, keys);
+    help = new Help(keys, () => hud.pause(), !params.has('demo') && !params.has('stress'));
+    keys.on('help', () => help.toggle());
     view = new GameView(app, game, waves.types, controls.ui);
 
     // ?stress=N – rozstawia N wrogów wzdłuż ścieżki (test wydajności / podgląd).
@@ -55,11 +64,13 @@ async function boot() {
       ];
       for (const [c, r, color, grade] of spots) {
         game.buildTower(c, r);
-        const t = game.towerAtTile(c, r)!;
-        game.placeNewGem(t, color);
-        for (let k = 1; k < grade; k++) game.upgradeGem(t);
+        const loc = { kind: 'tower', i: game.towerIndexAt(c, r) } as const;
+        game.createGem(color, loc);
+        for (let k = 1; k < grade; k++) game.upgradeGem(loc);
       }
       controls.ui.selected = game.towerAtTile(7, 4);
+      for (const c of ['yellow', 'orange', 'green', 'red'] as const) game.createGem(c);
+      game.moveGem({ kind: 'slot', i: 1 }, { kind: 'slot', i: 0 });
     }
     for (let k = 0; k < stress; k++) {
       const type = k % waves.types.length;
@@ -88,7 +99,7 @@ async function boot() {
   app.ticker.add((t) => {
     const realDt = t.deltaMS / 1000;
     loop.advance(realDt);
-    view.render();
+    view.render(realDt);
     hud.update(realDt);
     controls.update(realDt);
   });

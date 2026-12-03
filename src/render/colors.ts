@@ -21,15 +21,15 @@ export const GEM_NAME: Record<Color, string> = {
   black: 'Czarny',
 };
 
-/** Opis efektu koloru. `active` = efekt już działa w grze. */
-export const GEM_EFFECT: Record<Color, { text: string; active: boolean }> = {
-  yellow: { text: 'trafienia krytyczne', active: true },
-  green: { text: 'trucizna (etap 3)', active: false },
-  blue: { text: 'spowolnienie (etap 3)', active: false },
-  red: { text: 'łańcuch trafień (etap 3)', active: false },
-  orange: { text: 'wysysanie many (etap 3)', active: false },
-  purple: { text: 'zdzieranie pancerza (etap 3)', active: false },
-  black: { text: 'bloodbound (etap 3)', active: false },
+/** Opis efektu koloru. */
+export const GEM_EFFECT: Record<Color, { text: string }> = {
+  yellow: { text: 'trafienia krytyczne – czasem wielokrotne obrażenia' },
+  green: { text: 'trucizna – obrażenia w czasie, ignoruje pancerz' },
+  blue: { text: 'spowolnienie wroga' },
+  red: { text: 'łańcuch – pocisk przeskakuje na pobliskich wrogów' },
+  orange: { text: 'wysysanie many – mana za każde trafienie' },
+  purple: { text: 'zdzieranie pancerza przy każdym trafieniu' },
+  black: { text: 'bloodbound – obrażenia rosną z zabójstwami tego klejnotu' },
 };
 
 export const hexCss = (n: number) => '#' + n.toString(16).padStart(6, '0');

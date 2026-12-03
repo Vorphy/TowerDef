@@ -8,5 +8,7 @@
   "towerCostGrowth": 1.2,
   "gemCost": 50,
   "projectileSpeed": 420,
-  "projectileCapacity": 100000
+  "projectileCapacity": 100000,
+  "gemSellRatio": 0.5,
+  "inventorySize": 18
 }

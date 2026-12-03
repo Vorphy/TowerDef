@@ -1,6 +1,7 @@
 import type { Game } from '../core/game';
 import type { FixedLoop } from '../core/loop';
 import { waveSpec } from '../core/waves';
+import type { KeyBindings } from './keys';
 
 /** Pasek informacji i przycisków w zwykłym HTML – lekki i bez kosztu w rendererze. */
 export class Hud {
@@ -10,9 +11,10 @@ export class Hud {
   private readonly banner: HTMLElement;
   private readonly speedBtns: HTMLButtonElement[] = [];
   private fps = 60;
-  private readonly abort = new AbortController();
+  /** Prędkość sprzed pauzy (do wznowienia klawiszem P). */
+  private lastSpeed = 1;
 
-  constructor(private readonly game: Game, private readonly loop: FixedLoop, onRestart: () => void) {
+  constructor(private readonly game: Game, private readonly loop: FixedLoop, keys: KeyBindings, onRestart: () => void, onHelp: () => void) {
     this.el = document.createElement('div');
     this.el.className = 'hud';
     this.el.innerHTML = `
@@ -25,6 +27,7 @@ export class Hud {
         <button data-speed="1" title="1">x1</button>
         <button data-speed="3" title="2">x3</button>
         <button data-speed="9" title="3">x9</button>
+        <button data-act="help" title="H">?</button>
       </div>
       <div class="banner" hidden></div>`;
     document.getElementById('board')!.after(this.el);
@@ -33,25 +36,30 @@ export class Hud {
     this.banner = this.el.querySelector('.banner')!;
 
     this.el.querySelector<HTMLButtonElement>('[data-act=early]')!.onclick = () => game.callWaveEarly();
+    this.el.querySelector<HTMLButtonElement>('[data-act=help]')!.onclick = onHelp;
     this.el.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) => {
       this.speedBtns.push(b);
       b.onclick = () => this.setSpeed(Number(b.dataset.speed));
     });
     this.banner.onclick = onRestart;
 
-    window.addEventListener('keydown', (ev) => {
-      if (ev.code === 'Space') { ev.preventDefault(); game.callWaveEarly(); }
-      else if (ev.key === 'p' || ev.key === 'P') this.setSpeed(loop.speed === 0 ? 1 : 0);
-      else if (ev.key === '1') this.setSpeed(1);
-      else if (ev.key === '2') this.setSpeed(3);
-      else if (ev.key === '3') this.setSpeed(9);
-    }, { signal: this.abort.signal });
+    keys.on('early', () => game.callWaveEarly());
+    keys.on('pause', () => this.setSpeed(loop.speed === 0 ? this.lastSpeed : 0));
+    keys.on('speed', (s) => this.setSpeed(Number(s)));
     this.setSpeed(1);
   }
 
-  private setSpeed(s: number) {
+  setSpeed(s: number) {
+    if (this.loop.speed > 0) this.lastSpeed = this.loop.speed;
     this.loop.speed = s;
     for (const b of this.speedBtns) b.classList.toggle('on', Number(b.dataset.speed) === s);
+  }
+
+  /** Pauzuje i zwraca funkcję przywracającą poprzednią prędkość. */
+  pause(): () => void {
+    const prev = this.loop.speed;
+    this.setSpeed(0);
+    return () => this.setSpeed(prev);
   }
 
   update(realDt: number) {
@@ -81,7 +89,6 @@ export class Hud {
   }
 
   destroy() {
-    this.abort.abort();
     this.el.remove();
   }
 }

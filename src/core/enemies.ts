@@ -27,6 +27,12 @@ export class Enemies {
   readonly reward: Float64Array;
   readonly x: Float32Array;
   readonly y: Float32Array;
+  /** Statusy: trucizna (obrażenia/s, pozostały czas, wieża-źródło) i spowolnienie (ułamek, czas). */
+  readonly poisonDps: Float64Array;
+  readonly poisonTime: Float32Array;
+  readonly poisonSrc: Int32Array;
+  readonly slowAmt: Float32Array;
+  readonly slowTime: Float32Array;
 
   private readonly tmp = { x: 0, y: 0 };
   /** id → aktualny indeks (indeksy zmieniają się przy usuwaniu). */
@@ -53,6 +59,11 @@ export class Enemies {
     this.reward = new Float64Array(capacity);
     this.x = new Float32Array(capacity);
     this.y = new Float32Array(capacity);
+    this.poisonDps = new Float64Array(capacity);
+    this.poisonTime = new Float32Array(capacity);
+    this.poisonSrc = new Int32Array(capacity);
+    this.slowAmt = new Float32Array(capacity);
+    this.slowTime = new Float32Array(capacity);
   }
 
   /** Zwraca indeks nowego wroga albo -1, gdy brak miejsca. */
@@ -70,6 +81,11 @@ export class Enemies {
     this.seg[i] = 0;
     this.lane[i] = lane;
     this.reward[i] = reward;
+    this.poisonDps[i] = 0;
+    this.poisonTime[i] = 0;
+    this.poisonSrc[i] = -1;
+    this.slowAmt[i] = 0;
+    this.slowTime[i] = 0;
     this.index.set(this.id[i], i);
     return i;
   }
@@ -92,6 +108,11 @@ export class Enemies {
       this.reward[i] = this.reward[last];
       this.x[i] = this.x[last];
       this.y[i] = this.y[last];
+      this.poisonDps[i] = this.poisonDps[last];
+      this.poisonTime[i] = this.poisonTime[last];
+      this.poisonSrc[i] = this.poisonSrc[last];
+      this.slowAmt[i] = this.slowAmt[last];
+      this.slowTime[i] = this.slowTime[last];
     }
   }
 

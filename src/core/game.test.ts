@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game, type GameConfig } from './game';
 import { FixedLoop } from './loop';
 import { PathMap, TILE, type MapDef } from './map';
+import { dps } from './gems';
 import { findTarget } from './towers';
 import { waveSpec, type WavesDef } from './waves';
 
@@ -21,7 +22,7 @@ const waves: WavesDef = {
 
 const cfg: GameConfig = {
   startMana: 100, manaRegen: 0, banishCostPerHp: 0.5, enemyCapacity: 1000, seed: 1,
-  towerCost: 50, towerCostGrowth: 2, gemCost: 20, projectileSpeed: 400, projectileCapacity: 1000,
+  towerCost: 50, towerCostGrowth: 2, gemCost: 20, gemSellRatio: 0.5, inventorySize: 4, projectileSpeed: 400, projectileCapacity: 1000,
 };
 
 function run(game: Game, seconds: number) {
@@ -135,12 +136,12 @@ describe('wieże', () => {
     const g = new Game(map, waves, { ...cfg, startMana: 1000 });
     g.buildTower(1, 1);
     const t = g.towers[0];
-    expect(g.upgradeGem(t)).toMatch(/nie ma/);
-    expect(g.placeNewGem(t, 'red')).toBeNull();
+    const T = { kind: 'tower', i: 0 } as const;
+    expect(g.upgradeGem(T)).toMatch(/nie ma/);
+    expect(g.createGem('red', T)).toBeNull();
     expect(g.mana).toBe(1000 - 50 - 20);
-    expect(g.placeNewGem(t, 'red')).toMatch(/ma już/);
-    expect(g.upgradeGem(t)).toBeNull(); // g1 → g2 za 1 × 20
-    expect(g.upgradeGem(t)).toBeNull(); // g2 → g3 za 2 × 20
+    expect(g.upgradeGem(T)).toBeNull(); // g1 → g2 za 1 × 20
+    expect(g.upgradeGem(T)).toBeNull(); // g2 → g3 za 2 × 20
     expect(t.gem!.grade).toBe(3);
     expect(t.gem!.value).toBe(4);
     expect(g.mana).toBe(1000 - 50 - 20 - 20 - 40);
@@ -149,8 +150,8 @@ describe('wieże', () => {
   it('wieża z klejnotem zabija wrogów i dostaje zabójstwa', () => {
     const g = new Game(map, { ...waves, total: 1 }, { ...cfg, startMana: 1000 });
     g.buildTower(3, 1); // tuż przy ścieżce (wiersz 2)
-    g.placeNewGem(g.towers[0], 'yellow');
-    for (let k = 0; k < 5; k++) g.upgradeGem(g.towers[0]);
+    g.createGem('yellow', { kind: 'tower', i: 0 });
+    for (let k = 0; k < 5; k++) g.upgradeGem({ kind: 'tower', i: 0 });
     run(g, 20);
     expect(g.kills).toBe(4);
     expect(g.towers[0].kills).toBe(4);
@@ -185,5 +186,111 @@ describe('wieże', () => {
     expect(e.indexOf(idB, b)).toBe(0);
     g['moveProjectiles'](1 / 60);
     expect(e.hp[0]).toBe(93);
+  });
+});
+
+describe('ekwipunek i łączenie', () => {
+  const S = (i: number) => ({ kind: 'slot', i }) as const;
+  const T = (i: number) => ({ kind: 'tower', i }) as const;
+
+  it('nowy klejnot trafia do pierwszego wolnego slotu, pełny ekwipunek blokuje', () => {
+    const g = new Game(map, waves, { ...cfg, startMana: 1000 });
+    for (let k = 0; k < 4; k++) expect(g.createGem('green')).toBeNull();
+    expect(g.createGem('green')).toMatch(/pełny/);
+    expect(g.inventory.every((x) => x?.grade === 1)).toBe(true);
+  });
+
+  it('klejnot na zajęty klejnot = połączenie, na puste = przeniesienie', () => {
+    const g = new Game(map, waves, { ...cfg, startMana: 1000 });
+    g.buildTower(1, 1);
+    g.createGem('yellow');
+    g.createGem('orange');
+    expect(g.moveGem(S(0), T(0))).toBeNull();
+    expect(g.inventory[0]).toBeNull();
+    expect(g.towers[0].gem!.colors).toEqual(['yellow']);
+    expect(g.moveGem(S(1), T(0))).toBeNull();
+    const gem = g.towers[0].gem!;
+    expect(gem.grade).toBe(2);
+    expect(gem.colors.sort()).toEqual(['orange', 'yellow']);
+    expect(gem.value).toBe(2);
+    expect(g.moveGem(T(0), S(3))).toBeNull();
+    expect(g.towers[0].gem).toBeNull();
+    expect(g.inventory[3]!.grade).toBe(2);
+  });
+
+  it('sprzedaż zwraca część ceny, zamiana nie łączy', () => {
+    const g = new Game(map, waves, { ...cfg, startMana: 1000 });
+    g.createGem('red');
+    g.createGem('blue');
+    expect(g.swapGems(S(0), S(1))).toBeNull();
+    expect(g.inventory[0]!.colors).toEqual(['blue']);
+    const before = g.mana;
+    expect(g.sellGem(S(0))).toBeNull();
+    expect(g.mana).toBe(before + 10);
+    expect(g.inventory[0]).toBeNull();
+  });
+});
+
+describe('efekty klejnotów', () => {
+  /** Wróg stoi w miejscu przy wieży, wieża ma klejnot danego koloru. */
+  function setup(color: Parameters<Game['createGem']>[0], hp = 1e6, armor = 0) {
+    const g = new Game(map, waves, { ...cfg, startMana: 1e9 });
+    g.buildTower(3, 1);
+    g.createGem(color, { kind: 'tower', i: 0 });
+    const i = g.enemies.spawn(0, hp, armor, 0, 1, 0);
+    g.enemies.dist[i] = 3 * TILE; // kratka (3,2), tuż pod wieżą
+    return g;
+  }
+
+  it('zielony: trucizna zadaje obrażenia w czasie, mimo pancerza', () => {
+    const g = setup('green', 1e6, 1e5);
+    run(g, 1);
+    const hp1 = g.enemies.hp[0];
+    expect(g.enemies.poisonTime[0]).toBeGreaterThan(0);
+    expect(hp1).toBeLessThan(1e6); // pociski nie przebiją pancerza 1e5, trucizna tak
+  });
+
+  it('niebieski: spowolnienie', () => {
+    const g = setup('blue');
+    g.enemies.speed[0] = 10;
+    run(g, 1);
+    expect(g.enemies.speedMul[0]).toBeCloseTo(1 - g.towers[0].gem!.stats.slow);
+  });
+
+  it('fioletowy: zdziera pancerz', () => {
+    const g = setup('purple', 1e6, 50);
+    run(g, 2);
+    expect(g.enemies.armor[0]).toBeLessThan(50);
+  });
+
+  it('pomarańczowy: każde trafienie daje manę', () => {
+    const g = setup('orange');
+    const before = g.mana;
+    run(g, 2);
+    expect(g.mana).toBeGreaterThan(before);
+  });
+
+  it('czerwony: łańcuch trafia kolejnych wrogów', () => {
+    const g = setup('red');
+    for (let k = 0; k < 4; k++) g.upgradeGem({ kind: 'tower', i: 0 }); // chain > 1
+    for (let k = 0; k < 3; k++) {
+      const j = g.enemies.spawn(0, 1e6, 0, 0, 1, 0);
+      g.enemies.dist[j] = (3 + 0.3 * (k + 1)) * TILE;
+    }
+    run(g, 2);
+    const damaged = Array.from(g.enemies.hp.slice(0, g.enemies.count)).filter((h) => h < 1e6).length;
+    expect(damaged).toBeGreaterThan(1);
+    expect(g.chainFx.length).toBeGreaterThan(0);
+  });
+
+  it('czarny: bloodbound – zabójstwa zwiększają obrażenia', () => {
+    const g = setup('black');
+    const gem = g.towers[0].gem!;
+    const before = dps(gem);
+    gem.kills = 100;
+    expect(dps(gem)).toBeCloseTo(before * (1 + gem.stats.bloodbound * 10));
+    // Ulepszenie zachowuje zabójstwa (kopia ich nie ma).
+    g.upgradeGem({ kind: 'tower', i: 0 });
+    expect(g.towers[0].gem!.kills).toBe(100);
   });
 });

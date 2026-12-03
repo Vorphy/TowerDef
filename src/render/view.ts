@@ -8,7 +8,7 @@ import { GEM_HEX } from './colors';
 
 /** Stan interfejsu potrzebny rendererowi (podgląd budowy, zaznaczenie). */
 export interface UiState {
-  mode: { kind: 'none' } | { kind: 'tower' } | { kind: 'gem'; color: (typeof COLORS)[number] };
+  mode: { kind: 'none' } | { kind: 'tower' };
   hoverC: number;
   hoverR: number;
   selected: Tower | null;
@@ -31,6 +31,9 @@ export class GameView {
   private readonly shotTints = COLORS.map((c) => GEM_HEX[c]);
   private readonly circle: Texture;
   private drawnTowersVersion = -1;
+  private readonly fxLayer = new Graphics();
+  /** Aktywne błyski łańcucha: [x1, y1, x2, y2, kolor, pozostały czas]. */
+  private fx: number[][] = [];
 
   constructor(app: Application, private readonly game: Game, types: EnemyType[], private readonly ui: UiState) {
     this.enemyTints = types.map((t) => parseInt(t.color.slice(1), 16));
@@ -45,7 +48,7 @@ export class GameView {
     this.enemyLayer = new ParticleContainer<Particle>({ dynamicProperties: dyn });
     this.shotLayer = new ParticleContainer<Particle>({ dynamicProperties: dyn });
 
-    this.root.addChild(this.drawMap(), this.towerLayer, this.enemyLayer, this.shotLayer, this.overlay);
+    this.root.addChild(this.drawMap(), this.towerLayer, this.enemyLayer, this.shotLayer, this.fxLayer, this.overlay);
     app.stage.addChild(this.root);
   }
 
@@ -103,10 +106,6 @@ export class GameView {
     if (ui.mode.kind === 'tower') {
       const ok = game.canBuildAt(c, r) === null && game.mana >= game.nextTowerCost;
       g.rect(x0 + 1, y0 + 1, TILE - 2, TILE - 2).fill({ color: ok ? 0x06d6a0 : 0xef476f, alpha: 0.35 });
-    } else if (ui.mode.kind === 'gem') {
-      const t = game.towerAtTile(c, r);
-      const ok = !!t && !t.gem && game.mana >= game.gemPrice(1);
-      g.rect(x0 + 1, y0 + 1, TILE - 2, TILE - 2).stroke({ color: ok ? GEM_HEX[ui.mode.color] : 0xef476f, width: 2 });
     } else if (game.towerAtTile(c, r)) {
       g.rect(x0 + 1, y0 + 1, TILE - 2, TILE - 2).stroke({ color: 0xcfd6e4, width: 1, alpha: 0.6 });
     }
@@ -128,7 +127,11 @@ export class GameView {
       const s = (this.enemySizes[k] * TILE * 2) / tex;
       p.scaleX = s;
       p.scaleY = s;
-      p.tint = this.enemyTints[k];
+      // Status: zatruty → zielonkawy, spowolniony → niebieskawy.
+      let tint = this.enemyTints[k];
+      if (e.poisonTime[i] > 0) tint = mix(tint, 0x06d6a0);
+      if (e.slowTime[i] > 0) tint = mix(tint, 0x4cc9f0);
+      p.tint = tint;
       p.alpha = 0.35 + 0.65 * (e.hp[i] / e.maxHp[i]);
     }
     if (changed) this.enemyLayer.update();
@@ -154,10 +157,29 @@ export class GameView {
     if (changed) this.shotLayer.update();
   }
 
-  render() {
+  private drawFx(realDt: number) {
+    const src = this.game.chainFx;
+    for (const f of src) this.fx.push([f.x1, f.y1, f.x2, f.y2, this.shotTints[f.color], 0.25]);
+    src.length = 0;
+    if (this.fx.length > 400) this.fx.splice(0, this.fx.length - 400);
+    const g = this.fxLayer.clear();
+    this.fx = this.fx.filter((f) => (f[5] -= realDt) > 0);
+    for (const f of this.fx) g.moveTo(f[0], f[1]).lineTo(f[2], f[3]).stroke({ color: f[4], width: 2, alpha: f[5] * 4 });
+  }
+
+  render(realDt: number) {
     if (this.drawnTowersVersion !== this.game.towersVersion) this.drawTowers();
+    this.drawFx(realDt);
     this.syncEnemies();
     this.syncShots();
     this.drawOverlay();
   }
+}
+
+/** Mieszanie kolorów 50/50. */
+function mix(a: number, b: number): number {
+  const r = (((a >> 16) & 255) + ((b >> 16) & 255)) >> 1;
+  const g = (((a >> 8) & 255) + ((b >> 8) & 255)) >> 1;
+  const bl = ((a & 255) + (b & 255)) >> 1;
+  return (r << 16) | (g << 8) | bl;
 }

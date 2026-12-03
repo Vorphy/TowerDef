@@ -90,6 +90,8 @@ export interface Gem {
   stats: Stats;
   /** Liczba klejnotów stopnia 1 użytych do zrobienia tego klejnotu (= koszt w „g1"). */
   value: number;
+  /** Zabójstwa tym klejnotem – wzmacniają efekt bloodbound. Sumują się przy łączeniu. */
+  kills: number;
 }
 
 export function emptyStats(): Stats {
@@ -132,7 +134,7 @@ export function createGem(color: Color, grade = 1): Gem {
   stats.fireRate = G1_BASE.fireRate;
   for (const s of COLOR_SPECIALS[color]) stats[s] = G1_SPECIAL[s];
 
-  let gem: Gem = { grade: 1, colors: [color], stats, value: 1 };
+  let gem: Gem = { grade: 1, colors: [color], stats, value: 1, kills: 0 };
   // Wyższy stopień „z ręki" = standardowe ulepszanie (łączenie dwóch identycznych).
   while (gem.grade < grade) gem = combine(gem, gem);
   return gem;
@@ -158,12 +160,18 @@ export function combine(a: Gem, b: Gem): Gem {
     colors,
     stats,
     value: a.value + b.value,
+    kills: a.kills + b.kills,
   };
 }
 
-/** Średnie obrażenia na sekundę (bez efektów specjalnych poza krytykiem) – do porównań. */
+/** Mnożnik obrażeń z bloodbound: rośnie z pierwiastkiem z liczby zabójstw klejnotu. */
+export function bloodboundMult(g: Gem): number {
+  return 1 + g.stats.bloodbound * Math.sqrt(g.kills);
+}
+
+/** Średnie obrażenia na sekundę (bez trucizny i łańcucha) – do porównań. */
 export function dps(g: Gem): number {
   const avg = (g.stats.damageMin + g.stats.damageMax) / 2;
-  const crit = 1 + g.stats.critChance * g.stats.critMult;
-  return avg * crit * g.stats.fireRate;
+  const crit = 1 + Math.min(1, g.stats.critChance) * g.stats.critMult;
+  return avg * crit * bloodboundMult(g) * g.stats.fireRate;
 }

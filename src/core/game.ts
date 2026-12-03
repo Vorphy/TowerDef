@@ -1,5 +1,5 @@
 import { Enemies } from './enemies';
-import { COLORS, combine, createGem, type Color } from './gems';
+import { bloodboundMult, COLORS, combine, createGem, type Color, type Gem } from './gems';
 import { PathMap, TILE, type MapDef } from './map';
 import { Projectiles } from './projectiles';
 import { findTarget, type Targeting, type Tower } from './towers';
@@ -19,11 +19,30 @@ export interface GameConfig {
   towerCostGrowth: number;
   /** Koszt klejnotu stopnia 1. Klejnot o wartości N (N × g1) kosztuje N × gemCost. */
   gemCost: number;
+  /** Ile many wraca za sprzedany klejnot (ułamek ceny). */
+  gemSellRatio: number;
+  inventorySize: number;
   projectileSpeed: number;
   projectileCapacity: number;
 }
 
+/** Parametry efektów klejnotów (wspólne, nie zależą od stopnia). */
+export const EFFECTS = {
+  /** Trucizna: czas działania (s). Siła = stat `poison` w obrażeniach/s, ignoruje pancerz. */
+  poisonTime: 5,
+  /** Spowolnienie: czas działania (s), maksymalne spowolnienie. */
+  slowTime: 2,
+  slowCap: 0.9,
+  /** Łańcuch: zasięg przeskoku (px), osłabienie każdego kolejnego przeskoku, limit przeskoków. */
+  chainRange: 2.5 * TILE,
+  chainFalloff: 0.7,
+  chainMax: 10,
+};
+
 export type GameState = 'playing' | 'won' | 'lost';
+
+/** Gdzie leży klejnot: w slocie ekwipunku albo w wieży (indeks w `towers`). */
+export type GemLoc = { kind: 'slot'; i: number } | { kind: 'tower'; i: number };
 
 /** Prosty deterministyczny RNG (mulberry32). */
 export function rng(seed: number) {
@@ -40,6 +59,9 @@ export function rng(seed: number) {
 /** Wynik akcji gracza: null = OK, string = powód odmowy (do pokazania w UI). */
 export type ActionResult = string | null;
 
+/** Odcinek przeskoku łańcucha – zdarzenie dla renderera (efekt wizualny). */
+export interface ChainFx { x1: number; y1: number; x2: number; y2: number; color: number }
+
 /**
  * Stan rozgrywki. Czysta logika – bez renderera. Wołana co stały krok przez pętlę.
  *
@@ -54,16 +76,20 @@ export class Game {
   readonly projectiles: Projectiles;
   readonly waves: WaveManager;
   readonly towers: Tower[] = [];
+  readonly inventory: (Gem | null)[];
   /** Indeks wieży na kratce albo -1. */
   readonly towerAt: Int32Array;
-  /** Rośnie przy każdej zmianie wież/klejnotów – renderer wie, kiedy przerysować. */
+  /** Rośnie przy każdej zmianie wież/klejnotów – UI wie, kiedy przerysować. */
   towersVersion = 0;
+  /** Zdarzenia wizualne (renderer je zabiera i czyści). */
+  readonly chainFx: ChainFx[] = [];
   mana: number;
   time = 0;
   state: GameState = 'playing';
   kills = 0;
   banished = 0;
   private readonly rand: () => number;
+  private readonly chainHit = new Set<number>();
 
   constructor(mapDef: MapDef, wavesDef: WavesDef, readonly cfg: GameConfig) {
     this.map = new PathMap(mapDef);
@@ -71,23 +97,15 @@ export class Game {
     this.projectiles = new Projectiles(cfg.projectileCapacity);
     this.waves = new WaveManager(wavesDef);
     this.towerAt = new Int32Array(mapDef.cols * mapDef.rows).fill(-1);
+    this.inventory = new Array(cfg.inventorySize).fill(null);
     this.mana = cfg.startMana;
     this.rand = rng(cfg.seed);
   }
 
-  // ---------- Akcje gracza ----------
+  // ---------- Wieże ----------
 
   get nextTowerCost(): number {
     return this.cfg.towerCost * Math.pow(this.cfg.towerCostGrowth, this.towers.length);
-  }
-
-  gemPrice(value: number): number {
-    return value * this.cfg.gemCost;
-  }
-
-  /** Koszt ulepszenia klejnotu w wieży (= dokupienie identycznej kopii). */
-  upgradeCost(t: Tower): number {
-    return t.gem ? this.gemPrice(t.gem.value) : Infinity;
   }
 
   canBuildAt(c: number, r: number): ActionResult {
@@ -105,52 +123,122 @@ export class Game {
     if (this.mana < cost) return 'Za mało many';
     this.mana -= cost;
     this.towerAt[r * this.map.cols + c] = this.towers.length;
-    this.towers.push({
-      c, r,
-      x: (c + 0.5) * TILE,
-      y: (r + 0.5) * TILE,
-      gem: null,
-      cooldown: 0,
-      targeting: 'first',
-      kills: 0,
-    });
+    this.towers.push({ c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, gem: null, cooldown: 0, targeting: 'first', kills: 0 });
     this.towersVersion++;
     return null;
+  }
+
+  towerIndexAt(c: number, r: number): number {
+    if (c < 0 || r < 0 || c >= this.map.cols || r >= this.map.rows) return -1;
+    return this.towerAt[r * this.map.cols + c];
   }
 
   towerAtTile(c: number, r: number): Tower | null {
-    if (c < 0 || r < 0 || c >= this.map.cols || r >= this.map.rows) return null;
-    const i = this.towerAt[r * this.map.cols + c];
+    const i = this.towerIndexAt(c, r);
     return i >= 0 ? this.towers[i] : null;
-  }
-
-  /** Tworzy klejnot g1 danego koloru i wkłada go do pustej wieży. */
-  placeNewGem(t: Tower, color: Color): ActionResult {
-    if (this.state !== 'playing') return 'Gra skończona';
-    if (t.gem) return 'Wieża ma już klejnot – możesz go ulepszyć';
-    const cost = this.gemPrice(1);
-    if (this.mana < cost) return 'Za mało many';
-    this.mana -= cost;
-    t.gem = createGem(color);
-    t.cooldown = 0;
-    this.towersVersion++;
-    return null;
-  }
-
-  /** Ulepszenie: klejnot łączony z identyczną kopią (stopień +1). */
-  upgradeGem(t: Tower): ActionResult {
-    if (this.state !== 'playing') return 'Gra skończona';
-    if (!t.gem) return 'Wieża nie ma klejnotu';
-    const cost = this.upgradeCost(t);
-    if (this.mana < cost) return 'Za mało many';
-    this.mana -= cost;
-    t.gem = combine(t.gem, t.gem);
-    this.towersVersion++;
-    return null;
   }
 
   setTargeting(t: Tower, mode: Targeting) {
     t.targeting = mode;
+  }
+
+  // ---------- Klejnoty ----------
+
+  gemPrice(value: number): number {
+    return value * this.cfg.gemCost;
+  }
+
+  /** Koszt ulepszenia klejnotu (= dokupienie identycznej kopii). */
+  upgradeCost(gem: Gem | null): number {
+    return gem ? this.gemPrice(gem.value) : Infinity;
+  }
+
+  sellValue(gem: Gem): number {
+    return this.gemPrice(gem.value) * this.cfg.gemSellRatio;
+  }
+
+  getGem(loc: GemLoc): Gem | null {
+    return loc.kind === 'slot' ? this.inventory[loc.i] ?? null : this.towers[loc.i]?.gem ?? null;
+  }
+
+  private setGem(loc: GemLoc, gem: Gem | null) {
+    if (loc.kind === 'slot') this.inventory[loc.i] = gem;
+    else {
+      const t = this.towers[loc.i];
+      t.gem = gem;
+      t.cooldown = 0;
+    }
+    this.towersVersion++;
+  }
+
+  freeSlot(): number {
+    return this.inventory.indexOf(null);
+  }
+
+  /**
+   * Tworzy klejnot g1. Trafia do `target` (jeśli podany i pusty), inaczej do pierwszego wolnego slotu.
+   * Zwraca błąd albo null.
+   */
+  createGem(color: Color, target?: GemLoc): ActionResult {
+    if (this.state !== 'playing') return 'Gra skończona';
+    let loc = target && !this.getGem(target) ? target : null;
+    if (!loc) {
+      const s = this.freeSlot();
+      if (s < 0) return 'Ekwipunek pełny';
+      loc = { kind: 'slot', i: s };
+    }
+    const cost = this.gemPrice(1);
+    if (this.mana < cost) return 'Za mało many';
+    this.mana -= cost;
+    this.setGem(loc, createGem(color));
+    return null;
+  }
+
+  /** Ulepszenie: klejnot łączony z identyczną kopią (stopień +1). */
+  upgradeGem(loc: GemLoc): ActionResult {
+    if (this.state !== 'playing') return 'Gra skończona';
+    const gem = this.getGem(loc);
+    if (!gem) return 'Tu nie ma klejnotu';
+    const cost = this.upgradeCost(gem);
+    if (this.mana < cost) return 'Za mało many';
+    this.mana -= cost;
+    // Kopia nie ma zabójstw – bloodbound zostaje przy oryginale.
+    this.setGem(loc, combine(gem, { ...gem, kills: 0 }));
+    return null;
+  }
+
+  /**
+   * Przeniesienie klejnotu. Na puste miejsce – przenosi; na zajęte – łączy oba w miejscu docelowym.
+   * Łączenie jest darmowe (mana została wydana przy tworzeniu klejnotów).
+   */
+  moveGem(from: GemLoc, to: GemLoc): ActionResult {
+    if (this.state !== 'playing') return 'Gra skończona';
+    if (from.kind === to.kind && from.i === to.i) return null;
+    const a = this.getGem(from);
+    if (!a) return 'Tu nie ma klejnotu';
+    const b = this.getGem(to);
+    this.setGem(from, null);
+    this.setGem(to, b ? combine(b, a) : a);
+    return null;
+  }
+
+  /** Zamiana miejscami (bez łączenia). */
+  swapGems(from: GemLoc, to: GemLoc): ActionResult {
+    if (this.state !== 'playing') return 'Gra skończona';
+    const a = this.getGem(from);
+    const b = this.getGem(to);
+    this.setGem(from, b);
+    this.setGem(to, a);
+    return null;
+  }
+
+  sellGem(loc: GemLoc): ActionResult {
+    if (this.state !== 'playing') return 'Gra skończona';
+    const gem = this.getGem(loc);
+    if (!gem) return 'Tu nie ma klejnotu';
+    this.mana += this.sellValue(gem);
+    this.setGem(loc, null);
+    return null;
   }
 
   callWaveEarly() {
@@ -168,7 +256,12 @@ export class Game {
   /** Zadaje obrażenia wrogowi (po pancerzu). Zwraca true, jeśli zabity. */
   damage(i: number, amount: number): boolean {
     const e = this.enemies;
-    const dmg = Math.max(0, amount - e.armor[i]);
+    return this.applyRaw(i, Math.max(0, amount - e.armor[i]));
+  }
+
+  /** Obrażenia bez pancerza (trucizna). */
+  private applyRaw(i: number, dmg: number): boolean {
+    const e = this.enemies;
     e.hp[i] -= dmg;
     if (e.hp[i] <= 0) {
       this.mana += e.reward[i];
@@ -177,6 +270,81 @@ export class Game {
       return true;
     }
     return false;
+  }
+
+  private creditKill(src: number) {
+    const t = this.towers[src];
+    if (!t) return;
+    t.kills++;
+    if (t.gem) t.gem.kills++;
+  }
+
+  /**
+   * Trafienie wroga i pociskiem z wieży `src`: efekty klejnotu, obrażenia, łańcuch.
+   * Efekty czytamy z klejnotu, który jest w wieży w chwili trafienia.
+   */
+  private hit(i: number, dmg: number, src: number, chainDepth: number) {
+    const e = this.enemies;
+    const gem = this.towers[src]?.gem;
+    const s = gem?.stats;
+    if (s) {
+      if (s.armorTear > 0) e.armor[i] -= s.armorTear;
+      if (s.poison > 0) {
+        if (s.poison >= e.poisonDps[i] || e.poisonTime[i] <= 0) {
+          e.poisonDps[i] = s.poison;
+          e.poisonSrc[i] = src;
+        }
+        e.poisonTime[i] = EFFECTS.poisonTime;
+      }
+      if (s.slow > 0) {
+        const amt = Math.min(EFFECTS.slowCap, s.slow);
+        if (amt >= e.slowAmt[i] || e.slowTime[i] <= 0) e.slowAmt[i] = amt;
+        e.slowTime[i] = EFFECTS.slowTime;
+      }
+      if (s.leech > 0) this.mana += s.leech;
+    }
+    const x = e.x[i];
+    const y = e.y[i];
+    const id = e.id[i];
+    if (this.damage(i, dmg)) this.creditKill(src);
+
+    // Łańcuch: liczba przeskoków = część całkowita statu + szansa na jeszcze jeden.
+    if (!s || s.chain <= 0 || chainDepth > 0) return;
+    let jumps = Math.floor(s.chain) + (this.rand() < s.chain % 1 ? 1 : 0);
+    jumps = Math.min(jumps, EFFECTS.chainMax);
+    if (jumps === 0) return;
+    const hitSet = this.chainHit;
+    hitSet.clear();
+    hitSet.add(id);
+    let px = x, py = y, d = dmg;
+    const color = COLORS.indexOf(gem!.colors[0]);
+    for (let k = 0; k < jumps; k++) {
+      const j = this.nearestNotHit(px, py, EFFECTS.chainRange, hitSet);
+      if (j < 0) break;
+      d *= EFFECTS.chainFalloff;
+      hitSet.add(e.id[j]);
+      const nx = e.x[j], ny = e.y[j];
+      if (this.chainFx.length < 2000) this.chainFx.push({ x1: px, y1: py, x2: nx, y2: ny, color });
+      this.hit(j, d, src, chainDepth + 1);
+      px = nx;
+      py = ny;
+    }
+  }
+
+  private nearestNotHit(x: number, y: number, range: number, skip: Set<number>): number {
+    const e = this.enemies;
+    let best = -1;
+    let bestD = range * range;
+    for (let i = 0; i < e.count; i++) {
+      const dx = e.x[i] - x;
+      const dy = e.y[i] - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 <= bestD && !skip.has(e.id[i])) {
+        bestD = d2;
+        best = i;
+      }
+    }
+    return best;
   }
 
   private spawn = (spec: WaveSpec) => {
@@ -197,6 +365,22 @@ export class Game {
     this.enemies.seg[i] = 0;
   };
 
+  /** Trucizna i spowolnienie. */
+  private updateStatus(dt: number) {
+    const e = this.enemies;
+    for (let i = e.count - 1; i >= 0; i--) {
+      if (e.slowTime[i] > 0) {
+        e.slowTime[i] -= dt;
+        e.speedMul[i] = e.slowTime[i] > 0 ? 1 - e.slowAmt[i] : 1;
+      }
+      if (e.poisonTime[i] > 0) {
+        e.poisonTime[i] -= dt;
+        const src = e.poisonSrc[i];
+        if (this.applyRaw(i, e.poisonDps[i] * dt)) this.creditKill(src);
+      }
+    }
+  }
+
   private fireTowers(dt: number) {
     const e = this.enemies;
     for (let ti = 0; ti < this.towers.length; ti++) {
@@ -211,10 +395,11 @@ export class Game {
         t.cooldown = 0; // gotowa do strzału, gdy ktoś wejdzie w zasięg
         continue;
       }
-      // Przy bardzo dużej szybkostrzelności kilka strzałów w jednym kroku.
       const color = COLORS.indexOf(gem.colors[0]);
+      const bb = bloodboundMult(gem);
+      // Przy bardzo dużej szybkostrzelności kilka strzałów w jednym kroku.
       while (t.cooldown <= 0) {
-        let dmg = s.damageMin + this.rand() * (s.damageMax - s.damageMin);
+        let dmg = (s.damageMin + this.rand() * (s.damageMax - s.damageMin)) * bb;
         const crit = s.critChance > 0 && this.rand() < s.critChance;
         if (crit) dmg *= 1 + s.critMult;
         this.projectiles.spawn(t.x, t.y, e.id[target], target, e.x[target], e.y[target], dmg, color, crit, ti);
@@ -239,7 +424,7 @@ export class Game {
       const dy = p.ty[i] - p.y[i];
       const d = Math.hypot(dx, dy);
       if (d <= step) {
-        if (ti >= 0 && this.damage(ti, p.damage[i])) this.towers[p.source[i]].kills++;
+        if (ti >= 0) this.hit(ti, p.damage[i], p.source[i], 0);
         p.remove(i);
       } else {
         p.x[i] += (dx / d) * step;
@@ -253,6 +438,7 @@ export class Game {
     this.time += dt;
     this.mana += this.cfg.manaRegen * dt;
     this.waves.update(dt, this.spawn);
+    this.updateStatus(dt);
     this.enemies.move(this.map, dt, this.reachEnd);
     if (this.state !== 'playing') return;
     this.fireTowers(dt);

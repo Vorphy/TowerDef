@@ -41,14 +41,16 @@ Tymczasowo, do etapu 2: kliknięcie zadaje obrażenia obszarowe (debug). `?stres
 
 Balans sprawdzony botem: prosty bot z 4–8 wieżami wygrywa 30 fal z niewielkim zapasem.
 
-## Etap 3 — Łączenie i efekty klejnotów
-- [ ] Ekwipunek (sloty), przeciąganie klejnotów, łączenie dwóch w jeden
+## Etap 3 — Łączenie i efekty klejnotów ✅
+- [x] Ekwipunek (sloty), przeciąganie klejnotów, łączenie dwóch w jeden
 - [x] Ulepszanie klejnotu w wieży (łączenie z kopią), zrobione w etapie 2
-- [ ] Efekty kolorów: krytyk, trucizna, spowolnienie, łańcuch, wysysanie many, zdzieranie pancerza, bloodbound
-- [ ] Klejnoty mieszane (kilka efektów naraz)
-- [ ] Panel ze statystykami klejnotu po najechaniu myszą
-- [ ] **Instrukcja gry:** okno „Jak grać” (zasady: mana jako waluta i życie, wieże, klejnoty, łączenie, fale, odsyłanie wrogów). Pokazywana przy pierwszym uruchomieniu, potem pod przyciskiem „?”.
-- [ ] **Ściąga skrótów klawiszowych:** nakładka pod klawiszem H / ?, generowana z jednej listy skrótów w kodzie, żeby zawsze była aktualna.
+- [x] Efekty kolorów: krytyk, trucizna, spowolnienie, łańcuch, wysysanie many, zdzieranie pancerza, bloodbound
+- [x] Klejnoty mieszane (kilka efektów naraz)
+- [x] Panel ze statystykami klejnotu po najechaniu myszą
+- [x] **Instrukcja gry:** okno „Jak grać” (zasady: mana jako waluta i życie, wieże, klejnoty, łączenie, fale, odsyłanie wrogów). Pokazywana przy pierwszym uruchomieniu, potem pod przyciskiem „?”.
+- [x] **Ściąga skrótów klawiszowych:** nakładka pod klawiszem H / ?, generowana z jednej listy skrótów w kodzie, żeby zawsze była aktualna.
+
+Balans według bota (jeden kolor, 6 wież): żółty, zielony, fioletowy i czarny wygrywają. Czerwony, niebieski i pomarańczowy w czystej postaci przegrywają przy falach 25–30, więc trzeba je mieszać. Do dostrojenia w etapie 9.
 
 ## Etap 4 — Skala i wydajność
 - [ ] Siatka przestrzenna do celowania
