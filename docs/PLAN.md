@@ -47,6 +47,8 @@ Balans sprawdzony botem: prosty bot z 4–8 wieżami wygrywa 30 fal z niewielkim
 - [ ] Efekty kolorów: krytyk, trucizna, spowolnienie, łańcuch, wysysanie many, zdzieranie pancerza, bloodbound
 - [ ] Klejnoty mieszane (kilka efektów naraz)
 - [ ] Panel ze statystykami klejnotu po najechaniu myszą
+- [ ] **Instrukcja gry:** okno „Jak grać” (zasady: mana jako waluta i życie, wieże, klejnoty, łączenie, fale, odsyłanie wrogów). Pokazywana przy pierwszym uruchomieniu, potem pod przyciskiem „?”.
+- [ ] **Ściąga skrótów klawiszowych:** nakładka pod klawiszem H / ?, generowana z jednej listy skrótów w kodzie, żeby zawsze była aktualna.
 
 ## Etap 4 — Skala i wydajność
 - [ ] Siatka przestrzenna do celowania
