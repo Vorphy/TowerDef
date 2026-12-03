@@ -34,6 +34,8 @@ w tym repo, na każdym komputerze. **Aktualizuj go**, gdy zapadnie nowa decyzja 
   - `enemies.ts`, `projectiles.ts`: **SoA** w tablicach typowanych, usuwanie przez swap-remove. Indeksy się przesuwają, więc trwały identyfikator wroga to `id`, a lookup idzie przez `indexOf(id, hint)`.
   - `map.ts`: ścieżka jako łamana, `locate` w O(1). `waves.ts`: fale z wykładniczym wzrostem. `loop.ts`: stały krok 60 Hz, prędkość = więcej kroków.
   - Symulacja jest **deterministyczna** (RNG mulberry32 z ziarna w configu).
+  - `grid.ts`: siatka przestrzenna przebudowywana co krok. Celowanie i łańcuch idą przez nią, nigdy pętlą po wszystkich wrogach.
+  - Wydajność: wieża trzyma cel (ponowny wybór co `RETARGET_INTERVAL`). Powyżej `MAX_SHOTS_PER_SECOND` pocisk ma `mult` > 1, więc efekty „za trafienie” mnóż przez `mult`.
 - `src/render/` to PixiJS i HTML:
   - `view.ts`: wrogowie i pociski przez `ParticleContainer`
   - `hud.ts`, `controls.ts`: panel boczny w HTML
@@ -43,8 +45,9 @@ w tym repo, na każdym komputerze. **Aktualizuj go**, gdy zapadnie nowa decyzja 
 
 ## Komendy
 - `npm run dev`: serwer deweloperski · `npm test`: testy · `npm run build`: build (tsc + vite)
-- `npm run balance`: bot-gracz rozgrywa mapę każdym kolorem i wypisuje wynik. Używaj po zmianach balansu.
-- Parametry URL do testów: `?demo` (gotowe wieże), `?stress=N` (N wrogów), `?debug` (Shift+klik zadaje obrażenia). Przy `?demo` i `?stress` pomoc nie otwiera się sama.
+- `npm run balance`: bot-gracz rozgrywa mapę każdym kolorem na 5 ziarnach losowości i wypisuje wygrane. Używaj po zmianach balansu. Pojedyncza gra bota jest chaotyczna, więc patrz na sumę.
+- `npm run bench`: benchmark symulacji (ms na krok), sceny z `src/core/benchScene.ts`. Uruchom przed i po zmianach wydajności.
+- Parametry URL do testów: `?demo` (gotowe wieże), `?stress=N` (N wrogów), `?bench=N&towers=T&grade=G` (scena wydajności), `?debug` (Shift+klik zadaje obrażenia). Przy nich pomoc nie otwiera się sama. HUD pokazuje FPS i czas symulacji oraz rysowania.
 - Zrzut ekranu bez przeglądarki (Windows): `npx vite preview --port 4173`, potem Edge headless:
   `msedge --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1366,768 --virtual-time-budget=6000 --screenshot=plik.png "http://localhost:4173/TowerDef/?demo"`
   Uwaga: headless prawie nie przesuwa czasu gry, więc do podglądu rozgrywki używaj `?demo&stress=N`.
@@ -54,3 +57,5 @@ w tym repo, na każdym komputerze. **Aktualizuj go**, gdy zapadnie nowa decyzja 
 - Nasłuchy na `window` przy restarcie gry: każdy komponent ma `destroy()` z `AbortController`.
 - GitHub Pages: źródło musi być ustawione na **GitHub Actions** (już jest).
 - `rtk` (proxy CLI) czasem nie parsuje wyjścia vitest. Wtedy `rtk proxy npx vitest run`.
+- Długie skrypty Pythona w heredoc w Git Bash potrafią się wysypać na cudzysłowach. Wtedy zapisz skrypt do pliku w scratchpadzie i uruchom `python -I plik.py`.
+- W headless Edge `performance.now()` stoi w miejscu, więc liczniki ms w HUD pokazują 0. Na zrzutach patrz na FPS.

@@ -19,6 +19,8 @@ export class Projectiles {
   readonly crit: Uint8Array;
   /** Indeks wieży, która wystrzeliła (do statystyk). */
   readonly source: Int32Array;
+  /** Ile zwykłych strzałów reprezentuje ten pocisk (łączenie przy dużej szybkostrzelności). */
+  readonly mult: Float32Array;
 
   constructor(capacity: number) {
     this.capacity = capacity;
@@ -32,9 +34,10 @@ export class Projectiles {
     this.color = new Uint8Array(capacity);
     this.crit = new Uint8Array(capacity);
     this.source = new Int32Array(capacity);
+    this.mult = new Float32Array(capacity);
   }
 
-  spawn(x: number, y: number, targetId: number, targetIdx: number, tx: number, ty: number, damage: number, color: number, crit: boolean, source: number): number {
+  spawn(x: number, y: number, targetId: number, targetIdx: number, tx: number, ty: number, damage: number, color: number, crit: boolean, source: number, mult = 1): number {
     if (this.count >= this.capacity) return -1;
     const i = this.count++;
     this.x[i] = x;
@@ -47,6 +50,7 @@ export class Projectiles {
     this.color[i] = color;
     this.crit[i] = crit ? 1 : 0;
     this.source[i] = source;
+    this.mult[i] = mult;
     return i;
   }
 
@@ -63,5 +67,6 @@ export class Projectiles {
     this.color[i] = this.color[last];
     this.crit[i] = this.crit[last];
     this.source[i] = this.source[last];
+    this.mult[i] = this.mult[last];
   }
 }

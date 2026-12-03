@@ -65,3 +65,4 @@ kbd { display: inline-block; min-width: 1.2em; padding: 1px 6px; border: 1px sol
 @media (max-width: 760px) { .help-box ul.gems { columns: 1; } }
 .hud .controls { flex-wrap: wrap; }
 .controls-panel .tools .gem-cost { width: 100%; }
+.hud .perf { color: #5d6678; font-size: 12px; }

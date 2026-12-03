@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "balance": "vitest run src/core/balance.sim.test.ts --reporter=verbose"
+    "balance": "vitest run src/core/balance.sim.test.ts --reporter=verbose",
+    "bench": "vitest run src/core/bench.sim.test.ts --reporter=verbose"
   },
   "dependencies": {
     "pixi.js": "^8.23.0"

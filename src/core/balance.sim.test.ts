@@ -17,8 +17,8 @@ import type { WavesDef } from './waves';
 const SPOTS: [number, number][] = [[7, 4], [11, 14], [17, 5], [7, 14], [11, 5], [23, 15], [17, 15], [23, 10]];
 const MAX_TOWERS = 6;
 
-function play(color: Color) {
-  const g = new Game(mapJ as MapDef, wavesJ as WavesDef, cfgJ as GameConfig);
+function play(color: Color, seed: number) {
+  const g = new Game(mapJ as MapDef, wavesJ as WavesDef, { ...(cfgJ as GameConfig), seed });
   let t = 0;
   while (g.state === 'playing' && t < 3000) {
     for (let k = 0; k < 60; k++) g.tick(1 / 60);
@@ -42,11 +42,11 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 describe.runIf(env.npm_lifecycle_event === 'balance')('balans (bot)', () => {
   for (const color of COLORS) {
     it(color, () => {
-      const g = play(color);
-      console.log(
-        `${color.padEnd(7)} ${g.state === 'won' ? 'WYGRANA ' : 'porażka '} fala ${g.waves.started}/${g.waves.def.total}` +
-        ` odesłani=${g.banished} stopnie=${g.towers.map((x) => x.gem?.grade).join(',')} mana=${g.mana.toFixed(0)}`,
-      );
+      // Kilka ziaren – pojedyncza gra bota jest chaotyczna (jedna decyzja zmienia resztę przebiegu).
+      const games = [1, 2, 3, 4, 5].map((seed) => play(color, seed));
+      const wins = games.filter((g) => g.state === 'won').length;
+      const waves = games.map((g) => (g.state === 'won' ? 'W' : g.waves.started)).join(' ');
+      console.log(`${color.padEnd(7)} wygrane ${wins}/${games.length}  (fale: ${waves})`);
     });
   }
 });

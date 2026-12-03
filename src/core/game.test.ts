@@ -166,11 +166,12 @@ describe('wieże', () => {
     const c = e.spawn(0, 30, 0, 20, 1, 0);
     e.dist[a] = 5; e.dist[b] = 1; e.dist[c] = 9;
     for (const i of [a, b, c]) { e.x[i] = 100; e.y[i] = 100; }
-    expect(findTarget(e, 100, 100, 50, 'first')).toBe(c);
-    expect(findTarget(e, 100, 100, 50, 'strongest')).toBe(a);
-    expect(findTarget(e, 100, 100, 50, 'weakest')).toBe(b);
-    expect(findTarget(e, 100, 100, 50, 'fastest')).toBe(b);
-    expect(findTarget(e, 300, 300, 50, 'first')).toBe(-1);
+    g.grid.rebuild(e);
+    expect(findTarget(e, g.grid, 100, 100, 50, 'first')).toBe(c);
+    expect(findTarget(e, g.grid, 100, 100, 50, 'strongest')).toBe(a);
+    expect(findTarget(e, g.grid, 100, 100, 50, 'weakest')).toBe(b);
+    expect(findTarget(e, g.grid, 100, 100, 50, 'fastest')).toBe(b);
+    expect(findTarget(e, g.grid, 300, 150, 50, 'first')).toBe(-1);
   });
 
   it('pocisk trafia właściwego wroga po przetasowaniu indeksów', () => {
@@ -181,7 +182,7 @@ describe('wieże', () => {
     e.x[a] = 10; e.y[a] = 10; e.x[b] = 20; e.y[b] = 10;
     const idB = e.id[b];
     g.projectiles.spawn(20, 10, idB, b, 20, 10, 7, 0, false, 0);
-    g.towers.push({ c: 0, r: 0, x: 0, y: 0, gem: null, cooldown: 0, targeting: 'first', kills: 0 });
+    g.towers.push({ c: 0, r: 0, x: 0, y: 0, gem: null, cooldown: 0, targeting: 'first', kills: 0, targetId: 0, targetIdx: -1, retarget: 0 });
     e.remove(a); // b przesuwa się na indeks 0
     expect(e.indexOf(idB, b)).toBe(0);
     g['moveProjectiles'](1 / 60);

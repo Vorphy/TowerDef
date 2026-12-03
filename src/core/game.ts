@@ -1,5 +1,6 @@
 import { Enemies } from './enemies';
 import { bloodboundMult, COLORS, combine, createGem, type Color, type Gem } from './gems';
+import { SpatialGrid } from './grid';
 import { PathMap, TILE, type MapDef } from './map';
 import { Projectiles } from './projectiles';
 import { findTarget, type Targeting, type Tower } from './towers';
@@ -39,6 +40,11 @@ export const EFFECTS = {
   chainMax: 10,
 };
 
+/** Wydajność: ile pocisków na sekundę maksymalnie wystrzeli wieża (nadwyżka mnoży siłę pocisku). */
+export const MAX_SHOTS_PER_SECOND = 10;
+/** Co ile sekund wieża ponownie wybiera najlepszy cel (w międzyczasie trzyma obecny). */
+export const RETARGET_INTERVAL = 0.25;
+
 export type GameState = 'playing' | 'won' | 'lost';
 
 /** Gdzie leży klejnot: w slocie ekwipunku albo w wieży (indeks w `towers`). */
@@ -76,6 +82,8 @@ export class Game {
   readonly projectiles: Projectiles;
   readonly waves: WaveManager;
   readonly towers: Tower[] = [];
+  /** Siatka przestrzenna wrogów – przebudowywana co krok po ruchu. */
+  readonly grid: SpatialGrid;
   readonly inventory: (Gem | null)[];
   /** Indeks wieży na kratce albo -1. */
   readonly towerAt: Int32Array;
@@ -95,6 +103,7 @@ export class Game {
     this.map = new PathMap(mapDef);
     this.enemies = new Enemies(cfg.enemyCapacity);
     this.projectiles = new Projectiles(cfg.projectileCapacity);
+    this.grid = new SpatialGrid(mapDef.cols * TILE, mapDef.rows * TILE, 2 * TILE, cfg.enemyCapacity);
     this.waves = new WaveManager(wavesDef);
     this.towerAt = new Int32Array(mapDef.cols * mapDef.rows).fill(-1);
     this.inventory = new Array(cfg.inventorySize).fill(null);
@@ -123,7 +132,7 @@ export class Game {
     if (this.mana < cost) return 'Za mało many';
     this.mana -= cost;
     this.towerAt[r * this.map.cols + c] = this.towers.length;
-    this.towers.push({ c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, gem: null, cooldown: 0, targeting: 'first', kills: 0 });
+    this.towers.push({ c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, gem: null, cooldown: 0, targeting: 'first', kills: 0, targetId: 0, targetIdx: -1, retarget: 0 });
     this.towersVersion++;
     return null;
   }
@@ -140,6 +149,7 @@ export class Game {
 
   setTargeting(t: Tower, mode: Targeting) {
     t.targeting = mode;
+    t.targetId = 0;
   }
 
   // ---------- Klejnoty ----------
@@ -283,12 +293,12 @@ export class Game {
    * Trafienie wroga i pociskiem z wieży `src`: efekty klejnotu, obrażenia, łańcuch.
    * Efekty czytamy z klejnotu, który jest w wieży w chwili trafienia.
    */
-  private hit(i: number, dmg: number, src: number, chainDepth: number) {
+  private hit(i: number, dmg: number, src: number, chainDepth: number, mult = 1) {
     const e = this.enemies;
     const gem = this.towers[src]?.gem;
     const s = gem?.stats;
     if (s) {
-      if (s.armorTear > 0) e.armor[i] -= s.armorTear;
+      if (s.armorTear > 0) e.armor[i] -= s.armorTear * mult;
       if (s.poison > 0) {
         if (s.poison >= e.poisonDps[i] || e.poisonTime[i] <= 0) {
           e.poisonDps[i] = s.poison;
@@ -301,7 +311,7 @@ export class Game {
         if (amt >= e.slowAmt[i] || e.slowTime[i] <= 0) e.slowAmt[i] = amt;
         e.slowTime[i] = EFFECTS.slowTime;
       }
-      if (s.leech > 0) this.mana += s.leech;
+      if (s.leech > 0) this.mana += s.leech * mult;
     }
     const x = e.x[i];
     const y = e.y[i];
@@ -331,20 +341,22 @@ export class Game {
     }
   }
 
-  private nearestNotHit(x: number, y: number, range: number, skip: Set<number>): number {
-    const e = this.enemies;
-    let best = -1;
-    let bestD = range * range;
-    for (let i = 0; i < e.count; i++) {
-      const dx = e.x[i] - x;
-      const dy = e.y[i] - y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 <= bestD && !skip.has(e.id[i])) {
-        bestD = d2;
-        best = i;
-      }
+  private nnBest = -1;
+  private nnD2 = 0;
+  private nnSkip: Set<number> = new Set();
+  private readonly nnVisit = (i: number, d2: number) => {
+    if (d2 < this.nnD2 && !this.nnSkip.has(this.enemies.id[i])) {
+      this.nnD2 = d2;
+      this.nnBest = i;
     }
-    return best;
+  };
+
+  private nearestNotHit(x: number, y: number, range: number, skip: Set<number>): number {
+    this.nnBest = -1;
+    this.nnD2 = Infinity;
+    this.nnSkip = skip;
+    this.grid.query(this.enemies, x, y, range, this.nnVisit);
+    return this.nnBest;
   }
 
   private spawn = (spec: WaveSpec) => {
@@ -388,22 +400,38 @@ export class Game {
       const gem = t.gem;
       if (!gem) continue;
       t.cooldown -= dt;
+      t.retarget -= dt;
       if (t.cooldown > 0) continue;
       const s = gem.stats;
-      const target = findTarget(e, t.x, t.y, s.range, t.targeting);
+      // Trzymaj obecny cel, dopóki żyje i jest w zasięgu; co RETARGET_INTERVAL wybierz najlepszy od nowa.
+      let target = t.targetId && t.retarget > 0 ? e.indexOf(t.targetId, t.targetIdx) : -1;
+      if (target >= 0) {
+        const dx = e.x[target] - t.x;
+        const dy = e.y[target] - t.y;
+        if (dx * dx + dy * dy > s.range * s.range) target = -1;
+      }
       if (target < 0) {
+        target = findTarget(e, this.grid, t.x, t.y, s.range, t.targeting);
+        t.retarget = RETARGET_INTERVAL;
+      }
+      if (target < 0) {
+        t.targetId = 0;
         t.cooldown = 0; // gotowa do strzału, gdy ktoś wejdzie w zasięg
         continue;
       }
+      t.targetId = e.id[target];
+      t.targetIdx = target;
       const color = COLORS.indexOf(gem.colors[0]);
       const bb = bloodboundMult(gem);
-      // Przy bardzo dużej szybkostrzelności kilka strzałów w jednym kroku.
+      // Powyżej limitu strzałów/s jeden pocisk niesie kilka strzałów (mniej obiektów, ta sama siła).
+      const mult = Math.max(1, s.fireRate / MAX_SHOTS_PER_SECOND);
+      const interval = mult / s.fireRate;
       while (t.cooldown <= 0) {
-        let dmg = (s.damageMin + this.rand() * (s.damageMax - s.damageMin)) * bb;
+        let dmg = (s.damageMin + this.rand() * (s.damageMax - s.damageMin)) * bb * mult;
         const crit = s.critChance > 0 && this.rand() < s.critChance;
         if (crit) dmg *= 1 + s.critMult;
-        this.projectiles.spawn(t.x, t.y, e.id[target], target, e.x[target], e.y[target], dmg, color, crit, ti);
-        t.cooldown += 1 / s.fireRate;
+        this.projectiles.spawn(t.x, t.y, t.targetId, target, e.x[target], e.y[target], dmg, color, crit, ti, mult);
+        t.cooldown += interval;
       }
     }
   }
@@ -424,7 +452,7 @@ export class Game {
       const dy = p.ty[i] - p.y[i];
       const d = Math.hypot(dx, dy);
       if (d <= step) {
-        if (ti >= 0) this.hit(ti, p.damage[i], p.source[i], 0);
+        if (ti >= 0) this.hit(ti, p.damage[i], p.source[i], 0, p.mult[i]);
         p.remove(i);
       } else {
         p.x[i] += (dx / d) * step;
@@ -441,6 +469,7 @@ export class Game {
     this.updateStatus(dt);
     this.enemies.move(this.map, dt, this.reachEnd);
     if (this.state !== 'playing') return;
+    this.grid.rebuild(this.enemies);
     this.fireTowers(dt);
     this.moveProjectiles(dt);
     if (this.waves.allSpawned && this.enemies.count === 0) this.state = 'won';

@@ -1,4 +1,5 @@
 import { Application } from 'pixi.js';
+import { benchScene } from './core/benchScene';
 import { Game, type GameConfig } from './core/game';
 import { FixedLoop } from './core/loop';
 import { TILE, type MapDef } from './core/map';
@@ -43,12 +44,15 @@ async function boot() {
     hud?.destroy();
     keys?.destroy();
     view?.root.destroy({ children: true });
-    game = new Game(mapDef, waves, cfg);
+    // ?bench=N[&towers=T&grade=G] – scena wydajności (domyślnie 10 000 wrogów, 150 wież g20).
+    game = params.has('bench')
+      ? benchScene(Number(params.get('bench')) || 10000, Number(params.get('towers')) || 150, Number(params.get('grade')) || 20)
+      : new Game(mapDef, waves, cfg);
     loop = new FixedLoop((dt) => game.tick(dt));
     keys = new KeyBindings();
     hud = new Hud(game, loop, keys, start, () => help.toggle());
     controls = new Controls(app, game, keys);
-    help = new Help(keys, () => hud.pause(), !params.has('demo') && !params.has('stress'));
+    help = new Help(keys, () => hud.pause(), !params.has('demo') && !params.has('stress') && !params.has('bench'));
     keys.on('help', () => help.toggle());
     view = new GameView(app, game, waves.types, controls.ui);
 
@@ -98,8 +102,11 @@ async function boot() {
 
   app.ticker.add((t) => {
     const realDt = t.deltaMS / 1000;
+    const t0 = performance.now();
     loop.advance(realDt);
+    const t1 = performance.now();
     view.render(realDt);
+    hud.perf(t1 - t0, performance.now() - t1);
     hud.update(realDt);
     controls.update(realDt);
   });

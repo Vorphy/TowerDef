@@ -52,14 +52,25 @@ Balans sprawdzony botem: prosty bot z 4–8 wieżami wygrywa 30 fal z niewielkim
 
 Balans według bota (jeden kolor, 6 wież): żółty, zielony, fioletowy i czarny wygrywają. Czerwony, niebieski i pomarańczowy w czystej postaci przegrywają przy falach 25–30, więc trzeba je mieszać. Do dostrojenia w etapie 9.
 
-## Etap 4 — Skala i wydajność
-- [ ] Siatka przestrzenna do celowania
-- [ ] Rysowanie przez `ParticleContainer` / instancing, jedna tekstura-atlas
-- [ ] Scena benchmarkowa: 10 tys. wrogów i 50 tys. pocisków, licznik FPS i czasu ticku
-- [ ] Przy dużej szybkostrzelności łączymy pociski w jeden z sumą obrażeń
-- [ ] Formatowanie dużych liczb (1.2e45, 3.4M)
+## Etap 4 — Skala i wydajność ✅
+- [x] Siatka przestrzenna do celowania i łańcucha, plus pamięć celu wieży (ponowny wybór co 0,25 s)
+- [x] Rysowanie przez `ParticleContainer`, jedna tekstura dla wrogów i pocisków
+- [x] Scena benchmarkowa `?bench=N` i `npm run bench`, licznik FPS oraz czasu symulacji i rysowania w HUD
+- [x] Powyżej 10 strzałów/s jeden pocisk niesie kilka strzałów (obrażenia, mana i zdzieranie pancerza ×N)
+- [x] Formatowanie dużych liczb (1.2e45, 3.4M)
 
 **Gotowe, gdy:** benchmark utrzymuje 60 FPS na przeciętnym laptopie.
+
+Wyniki symulacji (Node, ms na krok 60 Hz):
+
+| Scena | przed | po |
+|---|---|---|
+| 10 tys. wrogów, 40 wież g10 | 0,26 | 0,28 |
+| 20 tys. wrogów, 60 wież g12 | 0,88 | 1,06 |
+| 10 tys. wrogów, 150 wież g20 | 1,83 | 1,04 |
+| 20 tys. wrogów, 150 wież g25 | 8,83 | 1,98 |
+
+Przeglądarka (renderer programowy, bez GPU): 10 tys. wrogów i 150 wież, ok. 51 FPS. Dalej najdroższy jest ruch wrogów po ścieżce. Jeśli zabraknie zapasu, to on jest kandydatem do WASM.
 
 ## Etap 5 — Zawartość rozgrywki
 - [ ] Pułapki na ścieżce (klejnot w pułapce działa inaczej niż w wieży)

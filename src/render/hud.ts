@@ -9,8 +9,11 @@ export class Hud {
   private readonly stats: HTMLElement;
   private readonly next: HTMLElement;
   private readonly banner: HTMLElement;
+  private readonly perfEl: HTMLElement;
   private readonly speedBtns: HTMLButtonElement[] = [];
   private fps = 60;
+  private simMs = 0;
+  private drawMs = 0;
   /** Prędkość sprzed pauzy (do wznowienia klawiszem P). */
   private lastSpeed = 1;
 
@@ -19,6 +22,7 @@ export class Hud {
     this.el.className = 'hud';
     this.el.innerHTML = `
       <div class="stats"></div>
+      <div class="perf dim"></div>
       <div class="next"></div>
       <div class="controls">
         <button data-act="early" title="Spacja">Wezwij falę ▶</button>
@@ -34,6 +38,7 @@ export class Hud {
     this.stats = this.el.querySelector('.stats')!;
     this.next = this.el.querySelector('.next')!;
     this.banner = this.el.querySelector('.banner')!;
+    this.perfEl = this.el.querySelector('.perf')!;
 
     this.el.querySelector<HTMLButtonElement>('[data-act=early]')!.onclick = () => game.callWaveEarly();
     this.el.querySelector<HTMLButtonElement>('[data-act=help]')!.onclick = onHelp;
@@ -47,6 +52,12 @@ export class Hud {
     keys.on('pause', () => this.setSpeed(loop.speed === 0 ? this.lastSpeed : 0));
     keys.on('speed', (s) => this.setSpeed(Number(s)));
     this.setSpeed(1);
+  }
+
+  /** Czas symulacji i rysowania w tej klatce (ms) – wygładzany. */
+  perf(sim: number, draw: number) {
+    this.simMs += (sim - this.simMs) * 0.05;
+    this.drawMs += (draw - this.drawMs) * 0.05;
   }
 
   setSpeed(s: number) {
@@ -68,7 +79,9 @@ export class Hud {
     const w = g.waves;
     this.stats.textContent =
       `Mana ${fmt(g.mana)}  ·  Fala ${w.started}/${w.def.total}  ·  Wrogów ${g.enemies.count}` +
-      `  ·  Zabici ${g.kills}  ·  Odesłani ${g.banished}  ·  ${this.fps.toFixed(0)} FPS`;
+      `  ·  Zabici ${g.kills}  ·  Odesłani ${g.banished}`;
+    this.perfEl.textContent =
+      `${this.fps.toFixed(0)} FPS · symulacja ${this.simMs.toFixed(1)} ms · rysowanie ${this.drawMs.toFixed(1)} ms · pocisków ${g.projectiles.count}`;
 
     const nxt = w.next();
     if (nxt) {
