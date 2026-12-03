@@ -83,6 +83,7 @@ export class Controls {
           </button>`).join('')}
         <span class="gem-cost dim"></span>
       </div>
+      <div class="inv-title">Ekwipunek <span class="dim">— tu trafiają nowe klejnoty; przeciągnij je na wieżę lub na siebie, by połączyć</span></div>
       <div class="inventory">
         <div class="slots">${game.inventory.map((_, i) => `<div class="slot" data-slot="${i}"></div>`).join('')}</div>
         <div class="slot trash" data-trash title="Upuść klejnot, żeby sprzedać (X)">🗑</div>

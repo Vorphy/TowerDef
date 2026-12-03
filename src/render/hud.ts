@@ -30,7 +30,7 @@ export class Hud {
         <button data-act="help" title="H">?</button>
       </div>
       <div class="banner" hidden></div>`;
-    document.getElementById('board')!.after(this.el);
+    document.getElementById('side')!.prepend(this.el);
     this.stats = this.el.querySelector('.stats')!;
     this.next = this.el.querySelector('.next')!;
     this.banner = this.el.querySelector('.banner')!;
