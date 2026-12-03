@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "balance": "vitest run src/core/balance.sim.test.ts --reporter=verbose"
   },
   "dependencies": {
     "pixi.js": "^8.23.0"

@@ -1,0 +1,56 @@
+# TowerDef — kontekst projektu dla Claude
+
+Ten plik jest pamięcią projektu. Wczytuje się automatycznie w każdej sesji Claude Code
+w tym repo, na każdym komputerze. **Aktualizuj go**, gdy zapadnie nowa decyzja albo zmieni się sposób pracy.
+
+## O projekcie
+- Wspólny projekt z właścicielem repo (GitHub: Vorphy): **własna gra tower defense z łączeniem klejnotów**, inspirowana ulubioną grą użytkownika, GemCraftem.
+- Gra: https://vorphy.github.io/TowerDef/ · Repo: https://github.com/Vorphy/TowerDef
+- **Plan i postęp:** `docs/PLAN.md`. Etapy odhaczamy tam. Przed pracą sprawdź, który etap jest następny.
+
+## Decyzje (nie zmieniać bez pytania)
+- **Lekka gra w przeglądarce na GitHub Pages**, nastawiona na bardzo dużo wrogów i pocisków oraz ogromne wartości przy wysokich poziomach wież.
+- **Stack:** TypeScript + PixiJS 8 + Vite + Vitest. Go/C++ rozważone i odrzucone (WASM Go za ciężki, C++ za wolny w rozwoju). Ewentualnie później gorąca pętla do WASM.
+- **Współczynniki łączenia klejnotów są z GemCrafta** (przez projekt gemforce, MIT, `include/gem_stats.h`). Użytkownik chce się na nich opierać. Bazowe statystyki g1 są nasze, do strojenia.
+- **Grafika na razie najprostsza** (kształty i kolory). Motyw i oprawa później (etap 8). Użytkownik rzucił pomysł Star Wars: to cudza marka, więc jeśli kosmos, to **własna** space opera.
+- **Kalkulator klejnotów** ma być dodatkiem dostępnym dla gracza: w grze i pod `/calc` (etap 6).
+- **Instrukcja gry i ściąga skrótów** są w grze (H / ?). Ściąga jest generowana z `src/render/keys.ts`, więc każdy nowy skrót dopisuj tam.
+
+## Zasady dotyczące cudzej własności
+- Mechaniki i wzory są OK. **Nie kopiujemy** grafiki, muzyki, map, nazw, fabuły ani wyglądu GemCrafta czy innych gier i franczyz.
+- `reference/` (sklonowane gemforce i ndongmo/Gemcraft-game) jest **tylko lokalnie** i w `.gitignore`. Nie commitować. Gemcraft-game ma fonty i muzykę niewiadomego pochodzenia, więc nie bierzemy z niego zasobów. Na nowym komputerze, jeśli potrzeba:
+  `git clone https://github.com/gemforce-team/gemforce reference/gemforce`
+
+## Sposób pracy z użytkownikiem
+- Rozmawiamy **po polsku**, zwięźle. Użytkownik testuje grę na github.io i daje feedback.
+- Pracujemy **etapami z PLAN.md**. Po etapie: testy, build, sprawdzenie zrzutem ekranu, commit, push (wdrożenie idzie automatycznie), krótkie podsumowanie i pytanie o następny etap.
+- Commity i push na `main` po każdym etapie lub poprawce są uzgodnione.
+- Prośby typu „zapamiętaj, żebyśmy dodali X” trafiają do `docs/PLAN.md` (do właściwego etapu) i, jeśli to decyzja, także tutaj.
+
+## Architektura
+- `src/core/` to **czysta logika** bez renderera, testowalna w Node:
+  - `gems.ts`: klejnoty, współczynniki łączenia, `combine`
+  - `game.ts`: stan gry, akcje gracza (zwracają `string | null` jako błąd dla UI), efekty, symulacja
+  - `enemies.ts`, `projectiles.ts`: **SoA** w tablicach typowanych, usuwanie przez swap-remove. Indeksy się przesuwają, więc trwały identyfikator wroga to `id`, a lookup idzie przez `indexOf(id, hint)`.
+  - `map.ts`: ścieżka jako łamana, `locate` w O(1). `waves.ts`: fale z wykładniczym wzrostem. `loop.ts`: stały krok 60 Hz, prędkość = więcej kroków.
+  - Symulacja jest **deterministyczna** (RNG mulberry32 z ziarna w configu).
+- `src/render/` to PixiJS i HTML:
+  - `view.ts`: wrogowie i pociski przez `ParticleContainer`
+  - `hud.ts`, `controls.ts`: panel boczny w HTML
+  - `keys.ts`: jedna lista skrótów
+  - `help.ts`: okno pomocy
+- `src/data/*.json`: mapa, fale, parametry (koszty, mana). **Balans zmieniamy w danych, nie w kodzie.**
+
+## Komendy
+- `npm run dev`: serwer deweloperski · `npm test`: testy · `npm run build`: build (tsc + vite)
+- `npm run balance`: bot-gracz rozgrywa mapę każdym kolorem i wypisuje wynik. Używaj po zmianach balansu.
+- Parametry URL do testów: `?demo` (gotowe wieże), `?stress=N` (N wrogów), `?debug` (Shift+klik zadaje obrażenia). Przy `?demo` i `?stress` pomoc nie otwiera się sama.
+- Zrzut ekranu bez przeglądarki (Windows): `npx vite preview --port 4173`, potem Edge headless:
+  `msedge --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1366,768 --virtual-time-budget=6000 --screenshot=plik.png "http://localhost:4173/TowerDef/?demo"`
+  Uwaga: headless prawie nie przesuwa czasu gry, więc do podglądu rozgrywki używaj `?demo&stress=N`.
+
+## Pułapki, na które już wpadliśmy
+- `display` w CSS nadpisuje atrybut `hidden`. Globalna reguła `[hidden] { display: none !important; }` musi zostać.
+- Nasłuchy na `window` przy restarcie gry: każdy komponent ma `destroy()` z `AbortController`.
+- GitHub Pages: źródło musi być ustawione na **GitHub Actions** (już jest).
+- `rtk` (proxy CLI) czasem nie parsuje wyjścia vitest. Wtedy `rtk proxy npx vitest run`.
