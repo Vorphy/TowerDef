@@ -1,0 +1,7 @@
+{
+  "startMana": 300,
+  "manaRegen": 1,
+  "banishCostPerHp": 0.5,
+  "enemyCapacity": 20000,
+  "seed": 12345
+}

@@ -19,14 +19,16 @@ bardzo dużo wrogów i pocisków oraz ogromne wartości przy wysokich poziomach.
 - [x] Repo, Vite + TS + PixiJS, publikacja na Pages przez Actions
 - [x] Moduł łączenia klejnotów ze współczynnikami gemforce + testy
 
-## Etap 1 — Pętla gry i wrogowie
-- [ ] Mapa na siatce, wczytywana z JSON (ścieżka, start, cel)
-- [ ] Pętla ze stałym krokiem i przyspieszeniem x1/x3/x9 oraz pauzą
-- [ ] Wrogowie w SoA: ruch po ścieżce, HP, pancerz, prędkość
-- [ ] Fale: definicje w JSON, licznik, przycisk „wezwij falę wcześniej" z bonusem
-- [ ] Cel (rdzeń) z pulą many. Wróg, który dojdzie do celu, zabiera manę.
+## Etap 1 — Pętla gry i wrogowie ✅
+- [x] Mapa na siatce, wczytywana z JSON (ścieżka, start, cel)
+- [x] Pętla ze stałym krokiem i przyspieszeniem x1/x3/x9 oraz pauzą
+- [x] Wrogowie w SoA: ruch po ścieżce, HP, pancerz, prędkość
+- [x] Fale: definicje w JSON, licznik, przycisk „wezwij falę wcześniej" z bonusem
+- [x] Cel (rdzeń) z pulą many. Wróg, który dojdzie do celu, zabiera manę.
 
 **Gotowe, gdy:** fale wrogów przechodzą przez mapę, a mana spada.
+
+Tymczasowo, do etapu 2: kliknięcie zadaje obrażenia obszarowe (debug). `?stress=N` rozstawia N wrogów.
 
 ## Etap 2 — Wieże, klejnoty, pociski
 - [ ] Budowa wieży na polu (koszt w manie)

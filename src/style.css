@@ -1,0 +1,13 @@
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; background: #0b0d12; color: #cfd6e4; font: 14px/1.4 system-ui, sans-serif; }
+body { display: flex; flex-direction: column; align-items: center; padding: 12px; box-sizing: border-box; gap: 8px; }
+#board canvas { display: block; max-width: 100%; height: auto; border: 1px solid #1c2230; }
+.hud { width: min(960px, 100%); display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.hud .next { color: #8b95a7; }
+.hud .controls { display: flex; gap: 6px; align-items: center; }
+.hud .sep { flex: 1; }
+.hud button { background: #1c2230; color: inherit; border: 1px solid #2c3547; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
+.hud button:hover { background: #263047; }
+.hud button.on { background: #3a86ff; border-color: #3a86ff; color: #fff; }
+.hud .banner { position: fixed; inset: 40% 0 auto; margin: auto; width: fit-content; padding: 16px 28px; background: #1c2230ee; border: 1px solid #3a86ff; border-radius: 8px; font-size: 20px; cursor: pointer; }
+.hint { color: #5d6678; font-size: 12px; }

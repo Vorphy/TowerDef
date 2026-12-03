@@ -1,37 +1,72 @@
-import { Application, Graphics, Text } from 'pixi.js';
-import { combine, createGem, dps } from './core/gems';
+import { Application } from 'pixi.js';
+import { Game, type GameConfig } from './core/game';
+import { FixedLoop } from './core/loop';
+import { TILE, type MapDef } from './core/map';
+import type { WavesDef } from './core/waves';
+import gameCfg from './data/game.json';
+import map1 from './data/map1.json';
+import wavesDef from './data/waves.json';
+import { Hud } from './render/hud';
+import { GameView } from './render/view';
+import './style.css';
 
-// Etap 0: szkielet – sprawdza, że renderer, build i deploy działają.
-// Prawdziwa pętla gry powstaje w etapie 1 (patrz docs/PLAN.md).
-
-const TILE = 32;
-const COLS = 30;
-const ROWS = 20;
+const mapDef = map1 as MapDef;
+const waves = wavesDef as WavesDef;
+const cfg = gameCfg as GameConfig;
 
 async function boot() {
   const app = new Application();
   await app.init({
-    width: COLS * TILE,
-    height: ROWS * TILE,
+    width: mapDef.cols * TILE,
+    height: mapDef.rows * TILE,
     background: '#0b0d12',
     antialias: true,
   });
-  document.body.appendChild(app.canvas);
+  document.getElementById('board')!.appendChild(app.canvas);
 
-  const grid = new Graphics();
-  for (let x = 0; x <= COLS; x++) grid.moveTo(x * TILE, 0).lineTo(x * TILE, ROWS * TILE);
-  for (let y = 0; y <= ROWS; y++) grid.moveTo(0, y * TILE).lineTo(COLS * TILE, y * TILE);
-  grid.stroke({ color: 0x1c2230, width: 1 });
-  app.stage.addChild(grid);
+  let game: Game;
+  let loop: FixedLoop;
+  let view: GameView;
+  let hud: Hud;
 
-  const g1 = createGem('red');
-  const g2 = combine(g1, g1);
-  const info = new Text({
-    text: `TowerDef — szkielet działa\nczerwony g1 DPS ${dps(g1).toFixed(1)} → g2 DPS ${dps(g2).toFixed(1)}`,
-    style: { fill: 0xcfd6e4, fontSize: 18, fontFamily: 'monospace' },
+  const start = () => {
+    hud?.destroy();
+    view?.root.destroy({ children: true });
+    game = new Game(mapDef, waves, cfg);
+    loop = new FixedLoop((dt) => game.tick(dt));
+    view = new GameView(app, game, waves.types);
+    hud = new Hud(game, loop, start);
+
+    // ?stress=N – rozstawia N wrogów wzdłuż ścieżki (test wydajności / podgląd).
+    const stress = Number(new URLSearchParams(location.search).get('stress') ?? 0);
+    if (stress > 0) game.mana = 1e300;
+    for (let k = 0; k < stress; k++) {
+      const type = k % waves.types.length;
+      const i = game.enemies.spawn(type, 1e6, 0, 30 + (k % 7) * 5, 0, ((k * 7919) % 17) - 8);
+      if (i < 0) break;
+      game.enemies.dist[i] = (k / stress) * game.map.length;
+    }
+  };
+  start();
+
+  // DEBUG (etap 1, zanim są wieże): klik na planszy zadaje obrażenia obszarowe.
+  app.canvas.addEventListener('pointerdown', (ev) => {
+    const rect = app.canvas.getBoundingClientRect();
+    const x = ((ev.clientX - rect.left) / rect.width) * app.canvas.width / app.renderer.resolution;
+    const y = ((ev.clientY - rect.top) / rect.height) * app.canvas.height / app.renderer.resolution;
+    const e = game.enemies;
+    const r2 = (TILE * 2) ** 2;
+    for (let i = e.count - 1; i >= 0; i--) {
+      if ((e.x[i] - x) ** 2 + (e.y[i] - y) ** 2 <= r2) game.damage(i, 15 * (1 + game.waves.started));
+    }
   });
-  info.position.set(TILE, TILE);
-  app.stage.addChild(info);
+
+  app.ticker.add((t) => {
+    const realDt = t.deltaMS / 1000;
+    loop.advance(realDt);
+    view.render();
+    hud.update(realDt);
+  });
 }
 
 boot();
