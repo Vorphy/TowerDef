@@ -8,6 +8,16 @@ w tym repo, na każdym komputerze. **Aktualizuj go**, gdy zapadnie nowa decyzja 
 - Gra: https://vorphy.github.io/TowerDef/ · Repo: https://github.com/Vorphy/TowerDef
 - **Plan i postęp:** `docs/PLAN.md`. Etapy odhaczamy tam. Przed pracą sprawdź, który etap jest następny.
 
+## Stan prac (aktualizuj na koniec każdej sesji)
+**Ostatnia sesja: 2026-12-03/04.** Etapy 0–4 zrobione i wdrożone (szkielet, pętla i fale, wieże i pociski, ekwipunek i łączenie z efektami, pomoc i ściąga, wydajność).
+
+**Następny krok: etap 5** (pułapki, ściany i labirynt, wzmacniacze, nowe typy wrogów). Zacznij od zapytania, czy użytkownik ma uwagi po graniu.
+
+**Otwarte sprawy:**
+- Użytkownik miał sprawdzić u siebie (prawdziwe GPU) `?bench` i `?bench=20000&grade=25` przy x9 i podać FPS oraz czasy z HUD. Zapytaj o wyniki. Jeśli FPS < 60, najpierw zajmij się ruchem wrogów (`Enemies.move` / `PathMap.locate`), bo to najdroższa część symulacji.
+- Balans: czysto czerwony, niebieski i pomarańczowy przegrywają z botem (wymagają mieszania). To świadome, ale do przejrzenia w etapie 9. Bazowe staty g1 i wzrost fal są robocze.
+- Drobne: git ostrzega o LF→CRLF. Można dodać `.gitattributes` (`* text=auto eol=lf`).
+
 ## Decyzje (nie zmieniać bez pytania)
 - **Lekka gra w przeglądarce na GitHub Pages**, nastawiona na bardzo dużo wrogów i pocisków oraz ogromne wartości przy wysokich poziomach wież.
 - **Stack:** TypeScript + PixiJS 8 + Vite + Vitest. Go/C++ rozważone i odrzucone (WASM Go za ciężki, C++ za wolny w rozwoju). Ewentualnie później gorąca pętla do WASM.
