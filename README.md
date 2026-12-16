@@ -2,7 +2,7 @@
 
 Przeglądarkowy tower defense z łączeniem klejnotów. Lekki, nastawiony na tysiące wrogów i pocisków.
 
-**Zagraj:** https://vorphy.github.io/TowerDef/
+**Zagraj:** https://towerdef.jgd.waw.pl
 
 ## Uruchomienie lokalnie
 

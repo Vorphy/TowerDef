@@ -5,7 +5,7 @@ w tym repo, na każdym komputerze. **Aktualizuj go**, gdy zapadnie nowa decyzja 
 
 ## O projekcie
 - Wspólny projekt z właścicielem repo (GitHub: Vorphy): **własna gra tower defense z łączeniem klejnotów**, inspirowana ulubioną grą użytkownika, GemCraftem.
-- Gra: https://vorphy.github.io/TowerDef/ · Repo: https://github.com/Vorphy/TowerDef
+- Gra: https://towerdef.jgd.waw.pl (własny serwer, od 16.12.2026; po pushu na `main` aktualizuje się sama w kilka minut, stary adres na GitHub Pages przekierowuje) · Repo: https://github.com/Vorphy/TowerDef
 - **Plan i postęp:** `docs/PLAN.md`. Etapy odhaczamy tam. Przed pracą sprawdź, który etap jest następny.
 
 ## Stan prac (aktualizuj na koniec każdej sesji)
@@ -32,7 +32,7 @@ w tym repo, na każdym komputerze. **Aktualizuj go**, gdy zapadnie nowa decyzja 
   `git clone https://github.com/gemforce-team/gemforce reference/gemforce`
 
 ## Sposób pracy z użytkownikiem
-- Rozmawiamy **po polsku**, zwięźle. Użytkownik testuje grę na github.io i daje feedback.
+- Rozmawiamy **po polsku**, zwięźle. Użytkownik testuje grę na towerdef.jgd.waw.pl i daje feedback.
 - Pracujemy **etapami z PLAN.md**. Po etapie: testy, build, sprawdzenie zrzutem ekranu, commit, push (wdrożenie idzie automatycznie), krótkie podsumowanie i pytanie o następny etap.
 - Commity i push na `main` po każdym etapie lub poprawce są uzgodnione.
 - Prośby typu „zapamiętaj, żebyśmy dodali X” trafiają do `docs/PLAN.md` (do właściwego etapu) i, jeśli to decyzja, także tutaj.
